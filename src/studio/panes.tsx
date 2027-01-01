@@ -162,7 +162,7 @@ function StudioTable({ table }: { table: string }) {
 }
 
 function StudioDatabaseSelector({ client }: { client: Constructive }) {
-  const endpoint = catalogEndpoint(client);
+  const endpointUrl = catalogEndpoint(client)?.url ?? null;
   const [orgs, setOrgs] = useState<SwitcherOption[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('');
   const [databases, setDatabases] = useState<SwitcherOption[]>([]);
@@ -171,7 +171,7 @@ function StudioDatabaseSelector({ client }: { client: Constructive }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!endpoint) return;
+    if (!endpointUrl) return;
     let active = true;
     setLoading(true);
     setError(null);
@@ -191,10 +191,10 @@ function StudioDatabaseSelector({ client }: { client: Constructive }) {
     return () => {
       active = false;
     };
-  }, [client, endpoint]);
+  }, [client, endpointUrl]);
 
   useEffect(() => {
-    if (!endpoint || !selectedOrgId) {
+    if (!endpointUrl || !selectedOrgId) {
       setDatabases([]);
       return;
     }
@@ -216,10 +216,10 @@ function StudioDatabaseSelector({ client }: { client: Constructive }) {
     return () => {
       active = false;
     };
-  }, [client, endpoint, selectedOrgId]);
+  }, [client, endpointUrl, selectedOrgId]);
 
   const handleSelectDatabase = async (databaseId: string) => {
-    if (!endpoint) return;
+    if (!endpointUrl) return;
     setConnectingId(databaseId);
     setError(null);
     try {
