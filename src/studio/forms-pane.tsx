@@ -27,7 +27,7 @@ import { readStudioEnv, resolveDedicatedStorageEndpoint } from './config.ts';
 import { TABLES } from './dataset.ts';
 import type { StudioContext } from './extension.tsx';
 import { createFilePickerCardSpec } from './file-picker.tsx';
-import { createStudioFormPageAdapter } from './form-adapter.ts';
+import { createStudioFormPageAdapter, rememberLiveFormRoute } from './form-adapter.ts';
 import { buildLiveSheetsConfig } from './panes.tsx';
 import {
   createStorageTransportFromPlugin,
@@ -325,13 +325,24 @@ function FormsStudioBody({
 
   const handlePagePublished = useCallback(
     (result: { shareUrl: string | null }, record: { slug: string }) => {
+      if (formAdapterMode === 'live' && databaseId && env.siteId) {
+        const apiUrl = client.getSnapshot().apis.find((item) => item.name === 'api')?.url;
+        if (apiUrl) {
+          rememberLiveFormRoute(record.slug, {
+            apiUrl,
+            databaseId,
+            siteId: env.siteId,
+            siteOrigin: env.siteOrigin,
+          });
+        }
+      }
       toast.success({
         message: result.shareUrl
           ? `Published ${record.slug} at ${result.shareUrl}`
           : `Published ${record.slug}`,
       });
     },
-    [],
+    [client, databaseId, env.siteId, env.siteOrigin, formAdapterMode],
   );
 
   const handleSave = useCallback((_document: UIDocument, _table: MetaTable) => {

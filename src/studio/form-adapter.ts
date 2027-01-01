@@ -40,6 +40,37 @@ interface PersistedSitePagesState {
 
 const SITE_PAGES_STORAGE_PREFIX = 'constructive-studio:form-pages:v1:';
 const FORM_SUBMISSIONS_STORAGE_PREFIX = 'constructive-studio:form-submissions:v1:';
+const LIVE_FORM_ROUTES_KEY = 'constructive-studio:live-form-routes:v1';
+
+export interface LiveFormRouteTarget {
+  apiUrl: string;
+  databaseId: string;
+  siteId: string;
+  siteOrigin?: string | null;
+}
+
+export function rememberLiveFormRoute(slug: string, target: LiveFormRouteTarget): void {
+  try {
+    const raw = globalThis.localStorage?.getItem(LIVE_FORM_ROUTES_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, LiveFormRouteTarget>) : {};
+    map[slug] = target;
+    globalThis.localStorage?.setItem(LIVE_FORM_ROUTES_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors for optional route target cache.
+  }
+}
+
+export function readLiveFormRoute(slug: string): LiveFormRouteTarget | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(LIVE_FORM_ROUTES_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, LiveFormRouteTarget>;
+    const entry = map[slug];
+    return entry && entry.apiUrl && entry.databaseId && entry.siteId ? entry : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface StoredFormSubmission {
   id: string;
@@ -344,15 +375,27 @@ export async function loadPublishedStudioFormPage(
   slug: string,
   env: StudioEnvConfig = readStudioEnv(),
 ): Promise<{ content: FormPageContent | null; mode: 'live' | 'local' }> {
-  if (env.apiUrl && env.databaseId && env.siteId) {
+  const remembered = readLiveFormRoute(slug);
+  const target: LiveFormRouteTarget | null =
+    remembered ??
+    (env.apiUrl && env.databaseId && env.siteId
+      ? {
+          apiUrl: env.apiUrl,
+          databaseId: env.databaseId,
+          siteId: env.siteId,
+          siteOrigin: env.siteOrigin,
+        }
+      : null);
+
+  if (target) {
     const sdkClient = apiSdk.createClient({
-      endpoint: env.apiUrl,
+      endpoint: target.apiUrl,
     });
     const adapter = createSitePageFormAdapter({
       client: sdkClient as unknown as ConstructiveSitePagesClient,
-      databaseId: env.databaseId,
-      siteId: env.siteId,
-      siteOrigin: env.siteOrigin ?? undefined,
+      databaseId: target.databaseId,
+      siteId: target.siteId,
+      siteOrigin: target.siteOrigin ?? undefined,
       routePrefix: '/forms',
     });
     const content = (await adapter.loadPublishedFormPage?.(slug)) ?? null;
