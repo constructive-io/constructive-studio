@@ -5,10 +5,7 @@ import {
 } from '@constructive-forms/markdown';
 import { postgisFormFieldRegistry } from '@constructive-forms/postgis';
 import { defaultBlockRegistry, RelationPickerBlock } from '@constructive-io/blocks-ui';
-import {
-  createConstructiveMarkdownImageAdapter,
-  useMetaOptions,
-} from '@constructive-io/blocks-ui/connected';
+import { createConstructiveMarkdownImageAdapter } from '@constructive-io/blocks-ui/connected';
 import { toast } from '@constructive-io/ui/toast';
 import { useWorkspaceDrawers } from '@constructive-workspace/chrome/sheets';
 import type { PaneProps } from '@constructive-workspace/core';
@@ -25,6 +22,7 @@ import type { MetaTable } from 'meta-to-blocks';
 import { useCallback, useMemo } from 'react';
 
 import { isLiveConnected, readStudioEnv, resolveDedicatedStorageEndpoint } from './config.ts';
+import { TABLES } from './dataset.ts';
 import type { StudioContext } from './extension.tsx';
 import { createFilePickerCardSpec } from './file-picker.tsx';
 import { createStudioFormPageAdapter } from './form-adapter.ts';
@@ -47,14 +45,36 @@ function resolveTargetTable(props: BlockProps['props']): string | undefined {
   return undefined;
 }
 
-function ConnectedRelationPickerBlock(blockProps: BlockProps) {
+function getDemoRelationOptions(targetTable?: string) {
+  if (!targetTable) return [];
+  const normalized = targetTable.trim().toLowerCase();
+  const table = TABLES.find(
+    (entry) =>
+      entry.name.toLowerCase() === normalized || sqlTableName(entry.name) === normalized,
+  );
+  if (!table) return [];
+  return table.rows
+    .map((row) => {
+      const value = typeof row.id === 'string' ? row.id : '';
+      const label =
+        (typeof row.name === 'string' && row.name) ||
+        (typeof row.title === 'string' && row.title) ||
+        (typeof row.email === 'string' && row.email) ||
+        value;
+      return value ? { value, label } : null;
+    })
+    .filter((item): item is { value: string; label: string } => item !== null);
+}
+
+function StudioRelationPickerBlock(blockProps: BlockProps) {
   const targetTable = resolveTargetTable(blockProps.props);
-  const { data } = useMetaOptions(targetTable, { enabled: Boolean(targetTable) });
   const existingOptions = Array.isArray(blockProps.props.options)
     ? blockProps.props.options
     : undefined;
   const options =
-    existingOptions && existingOptions.length > 0 ? existingOptions : (data?.items ?? []);
+    existingOptions && existingOptions.length > 0
+      ? existingOptions
+      : getDemoRelationOptions(targetTable);
   return (
     <RelationPickerBlock
       {...blockProps}
@@ -177,7 +197,7 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
       composeRegistry(
         defaultBlockRegistry,
         toBlockRegistry(pluginRegistry),
-        { RelationPicker: ConnectedRelationPickerBlock },
+        { RelationPicker: StudioRelationPickerBlock },
         createMarkdownFormRegistry({
           allowImages: true,
           onUploadImage: async (file) => {
