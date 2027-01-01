@@ -38,15 +38,28 @@ function asStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 }
 
-function resolveTableName(input: string, candidates: readonly string[]): string {
+function findMatchingTableName(input: string, candidates: readonly string[]): string | null {
   const normalized = input.trim().toLowerCase();
+  if (!normalized) return null;
   const exact = candidates.find((name) => name.toLowerCase() === normalized);
   if (exact) return exact;
   const snakeNormalized = normalized.replace(/-/g, '_');
   const bySnake = candidates.find(
     (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() === snakeNormalized,
   );
-  return bySnake ?? input.trim();
+  if (bySnake) return bySnake;
+  if (snakeNormalized.endsWith('s')) {
+    const singular = snakeNormalized.slice(0, -1);
+    const bySingular = candidates.find(
+      (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() === singular,
+    );
+    if (bySingular) return bySingular;
+  }
+  return null;
+}
+
+function resolveTableName(input: string, candidates: readonly string[]): string {
+  return findMatchingTableName(input, candidates) ?? input.trim();
 }
 
 export function StudioPageContextRoot({
@@ -135,7 +148,12 @@ export function useStudioWorkspacePageContext({
           if (!requested) {
             return 'Provide a table name to open.';
           }
-          const resolved = isLive ? requested : resolveTableName(requested, demoNames);
+          const resolved = isLive
+            ? requested
+            : findMatchingTableName(requested, demoNames);
+          if (!resolved) {
+            return `Table "${requested}" does not exist. Available tables: ${demoNames.join(', ')}.`;
+          }
           store.run('studio.openTable', { table: resolved });
           return {
             text: `Switched Tables view to "${resolved}".`,
@@ -160,7 +178,12 @@ export function useStudioWorkspacePageContext({
         execute(params) {
           const requested = asString(params.table);
           if (requested) {
-            const resolved = isLive ? requested : resolveTableName(requested, demoNames);
+            const resolved = isLive
+              ? requested
+              : findMatchingTableName(requested, demoNames);
+            if (!resolved) {
+              return `Table "${requested}" does not exist. Available tables: ${demoNames.join(', ')}.`;
+            }
             store.run('studio.openTable', { table: resolved });
             store.run('studio.forms');
             return {
