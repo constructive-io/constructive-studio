@@ -154,21 +154,33 @@ function resolveDeepLink(raw: string): string | null {
   }
 }
 
+function isPublishedFormUrl(raw: string): boolean {
+  try {
+    return new URL(raw).pathname.startsWith('/forms/');
+  } catch {
+    return false;
+  }
+}
+
 function handleDeepLink(raw: string): void {
   const target = resolveDeepLink(raw);
   if (!target) return;
   if (mainWindow && !mainWindow.isDestroyed()) {
+    if (isPublishedFormUrl(target)) {
+      createWindow(target, false);
+      return;
+    }
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     void mainWindow.loadURL(target);
   } else if (app.isReady()) {
-    createMainWindow(target);
+    createWindow(target, true);
   } else {
     pendingDeepLink = target;
   }
 }
 
-function createMainWindow(initialUrl?: string): BrowserWindow {
+function createWindow(initialUrl?: string, trackAsMain = true): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -184,10 +196,12 @@ function createMainWindow(initialUrl?: string): BrowserWindow {
     },
   });
 
-  mainWindow = win;
-  win.on('closed', () => {
-    if (mainWindow === win) mainWindow = null;
-  });
+  if (trackAsMain) {
+    mainWindow = win;
+    win.on('closed', () => {
+      if (mainWindow === win) mainWindow = null;
+    });
+  }
 
   win.once('ready-to-show', () => {
     win.show();
@@ -243,13 +257,13 @@ void app.whenReady().then(() => {
 
   const initialUrl = pendingDeepLink ?? undefined;
   pendingDeepLink = null;
-  createMainWindow(initialUrl);
+  createWindow(initialUrl, true);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       const target = pendingDeepLink ?? undefined;
       pendingDeepLink = null;
-      createMainWindow(target);
+      createWindow(target, true);
     }
   });
 });
