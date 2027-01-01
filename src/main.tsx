@@ -36,8 +36,9 @@ const store = createSheetsWorkspaceStore({
   },
 });
 
+store.run('workspace.layout', { name: 'studio.workspace' });
+
 if (hasConfiguredBackend(env) && env.apiUrl) {
-  store.run('workspace.layout', { name: 'sheets.workspace' });
   void connectSheets(store, {
     url: env.apiUrl,
     databaseId: env.databaseId ?? undefined,
@@ -59,12 +60,8 @@ if (hasConfiguredBackend(env) && env.apiUrl) {
       }
     })
     .catch(() => {
-      // Leave the live connect form visible if env auto-connect fails.
+      // Fall back to local demo mode if env auto-connect fails.
     });
-} else {
-  store.run('workspace.layout', {
-    name: connected() ? 'sheets.workspace' : 'studio.workspace',
-  });
 }
 
 createRoot(document.getElementById('root')!).render(

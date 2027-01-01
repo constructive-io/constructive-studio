@@ -63,7 +63,7 @@ export function ConnectCard({ card, store }: ConnectCardProps & CardInjectedProp
           }),
         );
       }
-      store.run('workspace.layout', { name: 'sheets.workspace' });
+      store.run('workspace.layout', { name: 'studio.workspace' });
       toast.success({
         message: `Connected${result.signedIn ? ' and signed in' : ''}${result.storage || trimmedStorage ? '' : ' (no dedicated storage API reported)'}`,
       });

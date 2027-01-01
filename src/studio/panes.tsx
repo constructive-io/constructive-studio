@@ -1,11 +1,14 @@
+import { isSystemTable } from '@constructive-io/data';
 import {
   CONSTRUCTIVE_STORAGE_OBJECT_MIME,
   createColumnLayout,
   createMemoryViewStorage,
+  pickDefaultTable,
   renderCardStackRecordDrawer,
   Sheets,
   SheetsProvider,
   SheetsTablePicker,
+  useSheetsMeta,
   type SheetsColumnLayout,
   type SheetsConfig,
 } from '@constructive-io/sheets';
@@ -16,7 +19,7 @@ import { Kbd } from '@constructive-io/ui/kbd';
 import { useWorkspaceDrawers } from '@constructive-workspace/chrome/sheets';
 import { panesIn, type PaneProps } from '@constructive-workspace/core';
 import { useWorkspace } from '@constructive-workspace/core/react';
-import { useConstructive } from '@constructive-workspace/plugin-constructive';
+import { useConstructive, type Constructive } from '@constructive-workspace/plugin-constructive';
 import {
   Database,
   FolderOpen,
@@ -27,7 +30,7 @@ import {
   Settings2,
   Table2,
 } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import {
   getStudioPreferences,
@@ -44,8 +47,30 @@ import { createSettingsCardSpec } from './settings-card.tsx';
 import { DEMO_DATABASE_ID } from './storage.ts';
 import { createThemePickerCardSpec, STANDARD_CARD_WIDTH } from './theme-picker-card.tsx';
 
-const tables = TABLES.map((table) => ({ name: table.name }));
-const selectedTable = (context: StudioContext) => context.table ?? tables[0]!.name;
+const demoTables = TABLES.map((table) => ({ name: table.name }));
+const selectedDemoTable = (context: StudioContext) => context.table ?? demoTables[0]!.name;
+
+function buildLiveSheetsConfig(client: Constructive): SheetsConfig | null {
+  const { apis } = client.getSnapshot();
+  const data = apis.find((api) => api.name === 'api');
+  if (!data) return null;
+  const storageEndpoint = resolveDedicatedStorageEndpoint(client);
+  const databaseId = data.metadata?.databaseId;
+  return {
+    adapter: createPostGraphileAdapter(),
+    endpoint: data.url,
+    ...(typeof databaseId === 'string' ? { databaseId } : {}),
+    ...(storageEndpoint ? { storage: { endpoint: storageEndpoint.url } } : {}),
+    auth: {
+      mode: 'embedded',
+      getToken: () =>
+        client.endpoint('api').headers.Authorization?.slice('Bearer '.length) ?? null,
+      getIdentityKey: () => client.sessionFor('api')?.userId ?? null,
+    },
+    queryClient: studioQueryClient,
+    views: createMemoryViewStorage(),
+  };
+}
 
 let demoSheetsConfig: SheetsConfig | null = null;
 function getDemoSheetsConfig(): SheetsConfig {
@@ -128,9 +153,70 @@ function StudioTable({ table }: { table: string }) {
   );
 }
 
-export function StudioGrid({ pane }: PaneProps<StudioContext>) {
-  const table = selectedTable(pane.context);
-  const config = getDemoSheetsConfig();
+function StudioResolvedTable({
+  preferredTable,
+  isLive,
+}: {
+  preferredTable?: string;
+  isLive: boolean;
+}) {
+  const meta = useSheetsMeta();
+  const resolvedTable = useMemo(() => {
+    if (!isLive) return preferredTable ?? demoTables[0]!.name;
+    const liveTables = (meta.data?._meta?.tables ?? []).flatMap((table) =>
+      table?.name ? [{ name: table.name, system: isSystemTable(table) }] : [],
+    );
+    return pickDefaultTable(liveTables, preferredTable);
+  }, [isLive, meta.data, preferredTable]);
+
+  if (!resolvedTable) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+        {meta.isLoading ? 'Loading tables from _meta…' : 'No tables found in this database.'}
+      </div>
+    );
+  }
+
+  return <StudioTable key={resolvedTable} table={resolvedTable} />;
+}
+
+function StudioLiveTablePicker({
+  preferredTable,
+  onSelect,
+}: {
+  preferredTable?: string;
+  onSelect: (table: string) => void;
+}) {
+  const meta = useSheetsMeta();
+  const liveTables = useMemo(
+    () =>
+      (meta.data?._meta?.tables ?? []).flatMap((table) =>
+        table?.name ? [{ name: table.name, system: isSystemTable(table) }] : [],
+      ),
+    [meta.data],
+  );
+  const selected = pickDefaultTable(liveTables, preferredTable) ?? '';
+  return (
+    <SheetsTablePicker
+      tables={liveTables}
+      selected={selected}
+      className="max-w-44 shrink"
+      onSelect={onSelect}
+    />
+  );
+}
+
+export function StudioGrid({ pane, store }: PaneProps<StudioContext>) {
+  const { client, apis, sessions } = useConstructive(store);
+  const live = isLiveConnected(client);
+  const liveConfig = useMemo(
+    () => (live ? buildLiveSheetsConfig(client) : null),
+    [apis, client, live, sessions],
+  );
+  const config = liveConfig ?? getDemoSheetsConfig();
+  const providerKey = liveConfig
+    ? JSON.stringify([liveConfig.endpoint, liveConfig.databaseId, sessions[0]?.userId ?? null])
+    : 'demo';
 
   // Temporarily lift `inert` from WorkspaceDrawerProvider's grid wrapper and disable
   // hit-testing on the CardStack backdrop while a storage object is dragged out of
@@ -179,8 +265,8 @@ export function StudioGrid({ pane }: PaneProps<StudioContext>) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SheetsProvider config={config}>
-        <StudioTable key={table} table={table} />
+      <SheetsProvider key={providerKey} config={config}>
+        <StudioResolvedTable preferredTable={pane.context.table} isLive={Boolean(liveConfig)} />
       </SheetsProvider>
     </div>
   );
@@ -188,8 +274,12 @@ export function StudioGrid({ pane }: PaneProps<StudioContext>) {
 
 export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
   const drawers = useWorkspaceDrawers();
-  const { client, apis } = useConstructive(store);
+  const { client, apis, sessions } = useConstructive(store);
   const live = isLiveConnected(client);
+  const liveConfig = useMemo(
+    () => (live ? buildLiveSheetsConfig(client) : null),
+    [apis, client, live, sessions],
+  );
   const dataApi = apis.find((api) => api.name === 'api');
   const databaseId =
     typeof dataApi?.metadata?.databaseId === 'string' ? dataApi.metadata.databaseId : null;
@@ -213,12 +303,21 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
         </Badge>
       </div>
 
-      <SheetsTablePicker
-        tables={tables}
-        selected={selectedTable(pane.context)}
-        className="max-w-44 shrink"
-        onSelect={(table) => store.run('studio.openTable', { table })}
-      />
+      {liveConfig ? (
+        <SheetsProvider key={liveConfig.endpoint} config={liveConfig}>
+          <StudioLiveTablePicker
+            preferredTable={pane.context.table}
+            onSelect={(table) => store.run('studio.openTable', { table })}
+          />
+        </SheetsProvider>
+      ) : (
+        <SheetsTablePicker
+          tables={demoTables}
+          selected={selectedDemoTable(pane.context)}
+          className="max-w-44 shrink"
+          onSelect={(table) => store.run('studio.openTable', { table })}
+        />
+      )}
 
       <Button
         className="ml-auto gap-1.5 text-muted-foreground"
