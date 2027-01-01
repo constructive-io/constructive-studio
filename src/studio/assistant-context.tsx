@@ -68,15 +68,7 @@ function findMatchingTableName(input: string, candidates: readonly string[]): st
   const bySnake = candidates.find(
     (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() === snakeNormalized,
   );
-  if (bySnake) return bySnake;
-  if (snakeNormalized.endsWith('s')) {
-    const singular = snakeNormalized.slice(0, -1);
-    const bySingular = candidates.find(
-      (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase() === singular,
-    );
-    if (bySingular) return bySingular;
-  }
-  return null;
+  return bySnake ?? null;
 }
 
 function resolveTableName(input: string, candidates: readonly string[]): string {
