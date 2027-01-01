@@ -375,17 +375,16 @@ export async function loadPublishedStudioFormPage(
   slug: string,
   env: StudioEnvConfig = readStudioEnv(),
 ): Promise<{ content: FormPageContent | null; mode: 'live' | 'local' }> {
-  const remembered = readLiveFormRoute(slug);
-  const target: LiveFormRouteTarget | null =
-    remembered ??
-    (env.apiUrl && env.databaseId && env.siteId
+  const envTarget: LiveFormRouteTarget | null =
+    env.apiUrl && env.databaseId && env.siteId
       ? {
           apiUrl: env.apiUrl,
           databaseId: env.databaseId,
           siteId: env.siteId,
           siteOrigin: env.siteOrigin,
         }
-      : null);
+      : null;
+  const target = envTarget ?? readLiveFormRoute(slug);
 
   if (target) {
     const sdkClient = apiSdk.createClient({
