@@ -237,7 +237,14 @@ export function createDemoStorage(): DemoStorage {
       return files.filter((file) => file.bucketId === bucketId);
     },
     async createBucket(_databaseId, key, isPublic, _signal, settings) {
-      const bucket = addBucket(key, isPublic, null);
+      const normalizedKey = key.trim();
+      if (!normalizedKey) {
+        throw new Error('Bucket name cannot be empty.');
+      }
+      if (buckets.some((item) => item.key.toLowerCase() === normalizedKey.toLowerCase())) {
+        throw new Error(`Bucket "${normalizedKey}" already exists.`);
+      }
+      const bucket = addBucket(normalizedKey, isPublic, null);
       return Object.assign(bucket, settings && columns(settings));
     },
     async updateBucket(bucketId, settings) {
