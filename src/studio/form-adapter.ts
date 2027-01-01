@@ -52,13 +52,28 @@ function readPersistedSitePages(storageKey: string): PersistedSitePagesState | n
     const raw = globalThis.localStorage?.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedSitePagesState>;
+    const pages = Array.isArray(parsed.pages) ? parsed.pages : [];
+    const activeCommitId =
+      typeof parsed.activeCommitId === 'string' ? parsed.activeCommitId : null;
+    const publishedSnapshots: Record<string, PublishedPageSnapshot> =
+      parsed.publishedSnapshots && typeof parsed.publishedSnapshots === 'object'
+        ? { ...(parsed.publishedSnapshots as Record<string, PublishedPageSnapshot>) }
+        : {};
+    if (activeCommitId && Object.keys(publishedSnapshots).length === 0) {
+      for (const row of pages) {
+        if (row.commitId === activeCommitId && row.slug) {
+          publishedSnapshots[row.slug] = {
+            commitId: activeCommitId,
+            content: row.content,
+            publishedAt: row.updatedAt ?? new Date().toISOString(),
+          };
+        }
+      }
+    }
     return {
-      pages: Array.isArray(parsed.pages) ? parsed.pages : [],
-      activeCommitId: typeof parsed.activeCommitId === 'string' ? parsed.activeCommitId : null,
-      publishedSnapshots:
-        parsed.publishedSnapshots && typeof parsed.publishedSnapshots === 'object'
-          ? (parsed.publishedSnapshots as Record<string, PublishedPageSnapshot>)
-          : {},
+      pages,
+      activeCommitId,
+      publishedSnapshots,
       seq: typeof parsed.seq === 'number' ? parsed.seq : 0,
     };
   } catch {
