@@ -160,9 +160,9 @@ describe('createStudioFormPageAdapter', () => {
     expect(readSavedTableFormLink('live:https://other.example.com:db2:site2', 'item')).toBeNull();
 
     const doc = createEmptyFormDocument() as unknown as {
-      root?: { props?: Record<string, unknown> };
+      meta?: Record<string, unknown>;
     };
-    doc.root = { props: { table: 'distributor' } };
+    doc.meta = { table: 'distributor' };
     expect(extractDocumentTableName(doc as unknown as ReturnType<typeof createEmptyFormDocument>)).toBe('distributor');
   });
 });

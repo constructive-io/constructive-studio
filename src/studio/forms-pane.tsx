@@ -133,10 +133,14 @@ export function writeSavedTableFormLink(
 
 export function extractDocumentTableName(document: UIDocument): string | null {
   const docRecord = document as unknown as {
+    meta?: Record<string, unknown>;
     root?: { props?: Record<string, unknown> };
     nodes?: Record<string, { type?: string; props?: Record<string, unknown> }>;
     content?: Array<{ type?: string; props?: Record<string, unknown> }>;
   };
+  for (const value of [docRecord.meta?.table, docRecord.meta?.tableName]) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
   const rootProps = docRecord.root?.props;
   for (const value of [rootProps?.table, rootProps?.tableName]) {
     if (typeof value === 'string' && value.trim()) return value.trim();
