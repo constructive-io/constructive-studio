@@ -556,14 +556,14 @@ export function useStudioTablePageContext({
         name: 'studio_bulk_update_records',
         label: 'Bulk Update Records',
         description:
-          'Bulk update multiple records by ID with the same patch under user RLS (requires confirmation).',
+          'Bulk update multiple records by ID with the same patch under user RLS (requires confirmation). Always specify the target table explicitly.',
         effect: 'write',
         parameters: {
           type: 'object',
           properties: {
             table: {
               type: 'string',
-              description: 'Optional table name; defaults to the active table.',
+              description: 'Target table name (required so confirmation is bound to a specific table).',
             },
             ids: {
               type: 'array',
@@ -575,15 +575,19 @@ export function useStudioTablePageContext({
               description: 'Column values to apply to every selected record.',
             },
           },
-          required: ['ids', 'patch'],
+          required: ['table', 'ids', 'patch'],
         },
         async execute(params) {
+          const targetTable = asString(params.table);
+          if (!targetTable) {
+            return 'Provide an explicit `table` name for bulk updates so confirmation targets the intended table.';
+          }
           const ids = asStringArray(params.ids);
           const patch = asRecord(params.patch);
           if (ids.length === 0 || !patch || Object.keys(patch).length === 0) {
             return 'Provide a non-empty `ids` array and a non-empty `patch` object.';
           }
-          const ctx = await resolveContext(asString(params.table));
+          const ctx = await resolveContext(targetTable);
           for (const id of ids) {
             await sheetsCtx.config.adapter.updateRow(ctx, id, patch, sheetsCtx.execute);
           }
@@ -598,14 +602,14 @@ export function useStudioTablePageContext({
         name: 'studio_delete_records',
         label: 'Delete Records',
         description:
-          'Delete one or more records by primary key ID from the active table (or a specified table) under user RLS (requires confirmation).',
+          'Delete one or more records by primary key ID from a specified table under user RLS (requires confirmation). Always specify the target table explicitly.',
         effect: 'destructive',
         parameters: {
           type: 'object',
           properties: {
             table: {
               type: 'string',
-              description: 'Optional table name; defaults to the active table.',
+              description: 'Target table name (required so confirmation is bound to a specific table).',
             },
             ids: {
               type: 'array',
@@ -613,16 +617,20 @@ export function useStudioTablePageContext({
               description: 'Primary key IDs of the records to delete.',
             },
           },
-          required: ['ids'],
+          required: ['table', 'ids'],
         },
         async execute(params) {
+          const targetTable = asString(params.table);
+          if (!targetTable) {
+            return 'Provide an explicit `table` name for deletes so confirmation targets the intended table.';
+          }
           const ids = asStringArray(params.ids);
           const singleId = asString(params.id);
           const targets = ids.length > 0 ? ids : singleId ? [singleId] : [];
           if (targets.length === 0) {
             return 'Provide at least one record ID in `ids` to delete.';
           }
-          const ctx = await resolveContext(asString(params.table));
+          const ctx = await resolveContext(targetTable);
           for (const id of targets) {
             await sheetsCtx.config.adapter.deleteRow(ctx, id, sheetsCtx.execute);
           }
