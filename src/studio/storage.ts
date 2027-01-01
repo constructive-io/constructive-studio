@@ -168,6 +168,31 @@ export function createDemoStorage(): DemoStorage {
     }
   }
 
+  const validateBucketUpload = (
+    bucket: Bucket,
+    filename: string,
+    mimeType: string,
+    size: number,
+  ) => {
+    const maxBytes = bucket.maxFileSize ? Number(bucket.maxFileSize) : null;
+    if (maxBytes && Number.isFinite(maxBytes) && size > maxBytes) {
+      throw new Error(`"${filename}" exceeds the ${maxBytes} byte limit of "${bucket.key}".`);
+    }
+    const allowed = bucket.allowedMimeTypes;
+    if (allowed && allowed.length > 0) {
+      const normalized = (mimeType || 'application/octet-stream').toLowerCase();
+      const permitted = allowed.some((rule) => {
+        const clean = rule.trim().toLowerCase();
+        if (!clean || clean === '*/*') return true;
+        if (clean.endsWith('/*')) return normalized.startsWith(clean.slice(0, -1));
+        return normalized === clean;
+      });
+      if (!permitted) {
+        throw new Error(`File type "${normalized}" is not allowed in bucket "${bucket.key}".`);
+      }
+    }
+  };
+
   return {
     getBuckets() {
       return buckets;
@@ -200,16 +225,18 @@ export function createDemoStorage(): DemoStorage {
         buckets.find((item) => item.isPublic === (input.isPublic !== false)) ??
         buckets[0];
       if (!bucket) throw new Error('No storage bucket is available.');
+      const filename = input.filename || `${input.contentHash.slice(0, 12)}`;
+      const contentType = input.contentType || 'application/octet-stream';
+      validateBucketUpload(bucket, filename, contentType, input.size);
       const existingId = hashes.get(`${bucket.id}:${input.contentHash}`);
       const existing = existingId ? files.find((item) => item.id === existingId) : undefined;
       if (existing && existing.status !== 'REQUESTED') {
         return { file: existing, bucket, deduplicated: true };
       }
-      const filename = input.filename || `${input.contentHash.slice(0, 12)}`;
       const file = addFile(
         bucket,
         filename,
-        input.contentType || 'application/octet-stream',
+        contentType,
         input.size,
         '',
         'REQUESTED',
@@ -259,14 +286,16 @@ export function createDemoStorage(): DemoStorage {
       );
     },
     async upload(_databaseId, bucketKey, blob, onProgress) {
-      const bucket = buckets.find((item) => item.key === bucketKey) ?? buckets[0];
-      if (!bucket) throw new Error('No storage bucket is available.');
+      const bucket = buckets.find((item) => item.key === bucketKey);
+      if (!bucket) throw new Error(`Bucket "${bucketKey}" not found.`);
+      const contentType = blob.type || 'application/octet-stream';
+      validateBucketUpload(bucket, blob.name, contentType, blob.size);
       onProgress?.(35);
       const url = typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(blob) : `demo://blob/${Date.now()}`;
       const file = addFile(
         bucket,
         blob.name,
-        blob.type || 'application/octet-stream',
+        contentType,
         blob.size,
         url,
         'PROCESSED',
