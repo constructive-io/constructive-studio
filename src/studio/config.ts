@@ -7,7 +7,6 @@ export interface StudioEnvConfig {
   databaseId: string | null;
   siteId: string | null;
   siteOrigin: string | null;
-  token: string | null;
 }
 
 export type StudioRowHeight = 'short' | 'medium' | 'tall' | 'extraTall';
@@ -45,7 +44,6 @@ export function readStudioEnv(
     databaseId: cleanEnv(env.VITE_CONSTRUCTIVE_DATABASE_ID),
     siteId: cleanEnv(env.VITE_CONSTRUCTIVE_SITE_ID),
     siteOrigin: cleanEnv(env.VITE_CONSTRUCTIVE_SITE_ORIGIN),
-    token: cleanEnv(env.VITE_CONSTRUCTIVE_TOKEN),
   };
 }
 

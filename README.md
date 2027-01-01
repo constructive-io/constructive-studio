@@ -39,7 +39,6 @@ cp .env.example .env.local
 | `VITE_CONSTRUCTIVE_DATABASE_ID` | Optional default database UUID. |
 | `VITE_CONSTRUCTIVE_SITE_ID` | Optional Constructive Site UUID for `/forms/<slug>` publishing via the generated SDK. |
 | `VITE_CONSTRUCTIVE_SITE_ORIGIN` | Optional public site origin for form share links. |
-| `VITE_CONSTRUCTIVE_TOKEN` | Optional bearer token or API key for non-interactive startup. |
 
 ## Scripts
 

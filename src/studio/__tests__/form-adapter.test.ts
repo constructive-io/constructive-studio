@@ -14,7 +14,6 @@ describe('createStudioFormPageAdapter', () => {
         databaseId: null,
         siteId: null,
         siteOrigin: null,
-        token: null,
       },
     });
 

@@ -41,7 +41,6 @@ if (hasConfiguredBackend(env) && env.apiUrl) {
   void connectSheets(store, {
     url: env.apiUrl,
     databaseId: env.databaseId ?? undefined,
-    token: env.token ?? undefined,
   })
     .then(() => {
       if (env.storageUrl) {
