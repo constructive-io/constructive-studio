@@ -16,58 +16,72 @@ import { createRoot } from 'react-dom/client';
 
 import { hasConfiguredBackend, readStudioEnv } from './studio/config.ts';
 import studio from './studio/extension.tsx';
+import { PublishedFormPage } from './studio/published-form-page.tsx';
 import { DEMO_DATABASE_ID, getDemoStorage } from './studio/storage.ts';
 
 initThemeMode();
 
-const env = readStudioEnv();
-const demoStorage = { databaseId: DEMO_DATABASE_ID, storage: getDemoStorage() };
+const isPublishedFormRoute =
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/forms/');
 
-const connected = () => Boolean(catalogEndpoint(constructiveOf(store)));
+if (isPublishedFormRoute) {
+  createRoot(document.getElementById('root')!).render(
+    <>
+      <PublishedFormPage pathname={window.location.pathname} />
+      <Toaster />
+      <PortalRoot />
+    </>,
+  );
+} else {
+  const env = readStudioEnv();
+  const demoStorage = { databaseId: DEMO_DATABASE_ID, storage: getDemoStorage() };
 
-const store = createSheetsWorkspaceStore({
-  extensions: [chrome, constructive, sheets, storage, studio],
-  sheet: pane('studio.grid'),
-  services: {
-    // Only expose demo storage when not connected to a live Constructive backend.
-    get storageDemo() {
-      return connected() ? undefined : demoStorage;
+  const connected = () => Boolean(catalogEndpoint(constructiveOf(store)));
+
+  const store = createSheetsWorkspaceStore({
+    extensions: [chrome, constructive, sheets, storage, studio],
+    sheet: pane('studio.grid'),
+    services: {
+      // Only expose demo storage when not connected to a live Constructive backend.
+      get storageDemo() {
+        return connected() ? undefined : demoStorage;
+      },
     },
-  },
-});
+  });
 
-store.run('workspace.layout', { name: 'studio.workspace' });
+  store.run('workspace.layout', { name: 'studio.workspace' });
 
-if (hasConfiguredBackend(env) && env.apiUrl) {
-  void connectSheets(store, {
-    url: env.apiUrl,
-    databaseId: env.databaseId ?? undefined,
-  })
-    .then(() => {
-      if (env.storageUrl) {
-        const client = constructiveOf(store);
-        const auth = client.sessionFor('api')?.api;
-        client.setApi(
-          checkApi({
-            name: 'storage',
-            url: env.storageUrl,
-            metadata: {
-              ...(env.databaseId ? { databaseId: env.databaseId } : {}),
-              ...(auth ? { auth } : {}),
-            },
-          }),
-        );
-      }
+  if (hasConfiguredBackend(env) && env.apiUrl) {
+    void connectSheets(store, {
+      url: env.apiUrl,
+      databaseId: env.databaseId ?? undefined,
     })
-    .catch(() => {
-      // Fall back to local demo mode if env auto-connect fails.
-    });
-}
+      .then(() => {
+        if (env.storageUrl) {
+          const client = constructiveOf(store);
+          const auth = client.sessionFor('api')?.api;
+          client.setApi(
+            checkApi({
+              name: 'storage',
+              url: env.storageUrl,
+              metadata: {
+                ...(env.databaseId ? { databaseId: env.databaseId } : {}),
+                ...(auth ? { auth } : {}),
+              },
+            }),
+          );
+        }
+      })
+      .catch(() => {
+        // Fall back to local demo mode if env auto-connect fails.
+      });
+  }
 
-createRoot(document.getElementById('root')!).render(
-  <>
-    <SheetsWorkspace store={store} />
-    <Toaster />
-    <PortalRoot />
-  </>,
-);
+  createRoot(document.getElementById('root')!).render(
+    <>
+      <SheetsWorkspace store={store} />
+      <Toaster />
+      <PortalRoot />
+    </>,
+  );
+}
