@@ -41,14 +41,23 @@ cp .env.example .env.local
 | `VITE_CONSTRUCTIVE_SITE_ID` | Optional Constructive Site UUID for `/forms/<slug>` publishing via the generated SDK. |
 | `VITE_CONSTRUCTIVE_SITE_ORIGIN` | Optional public site origin for form share links. |
 
+## Desktop App (macOS)
+
+Constructive Studio can also be built and packaged as a native Electron desktop application (`.dmg` and `.zip`, signed and notarized on tagged releases via `.github/workflows/release.yml`). See [docs/releasing.md](docs/releasing.md) for signing secrets and release steps.
+
 ## Scripts
 
 ```bash
-pnpm dev        # Start local Vite dev server
-pnpm typecheck  # Strict TypeScript check
-pnpm test       # Run Vitest suite
-pnpm build      # Production build
-pnpm preview    # Preview production bundle
+pnpm dev              # Start local Vite dev server (web)
+pnpm typecheck        # Strict TypeScript check
+pnpm test             # Run Vitest suite
+pnpm build            # Production web build
+pnpm preview          # Preview production web bundle
+pnpm desktop:build    # Build web bundle + Electron main/preload
+pnpm desktop:start    # Build and launch the Electron desktop app
+pnpm desktop:package  # Package the desktop app (.app / Linux bundle)
+pnpm desktop:make     # Build distributable macOS DMG and ZIP
+pnpm release          # Tag and push v<version> to trigger a signed macOS release
 ```
 
 ## License
