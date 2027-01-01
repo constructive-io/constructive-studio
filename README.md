@@ -1,18 +1,19 @@
 # Constructive Studio
 
-Open-source "use your data" database admin studio built on Constructive Workspace plugins and published `@constructive-io/sheets`, `@constructive-io/ui`, `@constructive-io/data`, and `@constructive-forms/builder`.
+Open-source "use your data" database admin studio built on Constructive Workspace plugins and published `@constructive-io/sheets`, `@constructive-io/ui`, `@constructive-io/data`, `@constructive-forms/builder`, `@constructive-workspace/assistant`, and `@constructive-workspace/page-context`.
 
 ![Constructive Studio — Light Mode](docs/screenshots/desktop-light.png)
 
 ![Constructive Studio — Dark Mode](docs/screenshots/desktop-dark.png)
 
-## 4-Plugin Data Core
+## Data Core & Workspace Assistant
 
 Constructive Studio focuses strictly on everyday data workflows and keeps schema engineering and infrastructure admin screens (`sites`, `apis`) out of the default app:
 
 - **Tables** — Spreadsheet grid (`@constructive-io/sheets`) over Constructive `_meta` tenant tables (`@constructive-io/data` 2026-07 contract), with peeking CardStack Record cards, rich media cells, filters, sorting, and CSV import/upsert.
 - **Forms** — Per-table Form Builder (`@constructive-forms/builder`) wired with `createSitePageFormAdapter` to save and publish versioned form pages at `/forms/<slug>`, including Storage-backed Markdown image uploads and relation pickers.
 - **Files** — Dedicated Storage Browser (`@constructive-workspace/plugin-storage`) and wide File Picker CardStack drawer (`FilePickerDrawer`) with drag-and-drop directly onto spreadsheet cells.
+- **Assistant** — Collapsible `agentic-kit` chat panel (`@constructive-workspace/assistant` + `@constructive-workspace/page-context`, `⇧⌘A`) that reads live table, form, file, and CardStack context and executes typed actions under the signed-in user's RLS with confirmation for bulk and destructive writes.
 - **Settings** — Theme Picker (Light / Dark / System + color presets), table display preferences, and workspace account / connection management.
 
 ## Quick Start (Zero-Config Demo Mode)

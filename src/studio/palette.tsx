@@ -14,6 +14,7 @@ import { useThemeMode, type ThemeMode } from '@constructive-workspace/chrome/the
 import { panesIn, type PaneProps } from '@constructive-workspace/core';
 import { useWorkspace } from '@constructive-workspace/core/react';
 import {
+  Bot,
   Check,
   Database,
   FolderOpen,
@@ -50,6 +51,13 @@ export function StudioPalette({ store }: PaneProps) {
   );
   const filesOpen = useWorkspace((state) =>
     panesIn(state.content).some((node) => node.kind === 'storage.browser'),
+  );
+  const assistantOpen = useWorkspace((state) =>
+    panesIn(state.content).some(
+      (node) =>
+        node.kind === 'assistant.panel' &&
+        !(node.context as { collapsed?: boolean } | undefined)?.collapsed,
+    ),
   );
 
   const close = () => {
@@ -136,6 +144,18 @@ export function StudioPalette({ store }: PaneProps) {
                   {filesOpen ? 'Hide Files browser' : 'Open Files browser'}
                 </span>
                 {filesOpen && <CommandShortcut>Open</CommandShortcut>}
+              </CommandItem>
+              <CommandItem
+                value="studio:assistant"
+                keywords={['assistant', 'chat', 'ai', 'agent', 'agentic-kit', 'context']}
+                className="gap-2"
+                onSelect={() => runAndClose(() => store.run('assistant.toggle'))}
+              >
+                <Bot aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span className="min-w-0 truncate">
+                  {assistantOpen ? 'Collapse Assistant panel' : 'Expand Assistant panel'}
+                </span>
+                <CommandShortcut>⇧⌘A</CommandShortcut>
               </CommandItem>
               <CommandItem
                 value="studio:file-picker"

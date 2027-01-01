@@ -25,8 +25,10 @@
     "@constructive-io/sdk": "^1.31.2",
     "@constructive-io/sheets": "^0.25.3",
     "@constructive-io/ui": "^0.31.1",
+    "@constructive-workspace/assistant": "^0.1.0",
     "@constructive-workspace/chrome": "github:constructive-io/constructive-workspace-starter#f8d5185138f87775564483d16a6063a1cc340332&path:/packages/workspace-chrome",
     "@constructive-workspace/core": "github:constructive-io/constructive-workspace-starter#f8d5185138f87775564483d16a6063a1cc340332&path:/packages/workspace",
+    "@constructive-workspace/page-context": "^0.1.0",
     "@constructive-workspace/plugin-constructive": "github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/constructive",
     "@constructive-workspace/plugin-sheets": "github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/sheets",
     "@constructive-workspace/plugin-storage": "github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/storage",
@@ -46,6 +48,8 @@
       "@constructive-io/ui": "$@constructive-io/ui",
       "@constructive-workspace/plugin-sheets>@constructive-io/sheets": "$@constructive-io/sheets",
       "@constructive-workspace/chrome>@constructive-workspace/core": "$@constructive-workspace/core",
+      "@constructive-workspace/assistant>@constructive-workspace/page-context": "$@constructive-workspace/page-context",
+      "@constructive-workspace/assistant>@constructive-workspace/plugin-constructive": "$@constructive-workspace/plugin-constructive",
       "@constructive-workspace/plugin-sheets>@constructive-workspace/plugin-constructive": "$@constructive-workspace/plugin-constructive",
       "@constructive-workspace/plugin-storage>@constructive-workspace/plugin-constructive": "$@constructive-workspace/plugin-constructive"
     }

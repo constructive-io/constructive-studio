@@ -11,6 +11,7 @@ import { SheetsProvider, useSheetsMeta } from '@constructive-io/sheets';
 import { toast } from '@constructive-io/ui/toast';
 import { useWorkspaceDrawers } from '@constructive-workspace/chrome/sheets';
 import type { PaneProps } from '@constructive-workspace/core';
+import { pageContext } from '@constructive-workspace/page-context';
 import { useConstructive } from '@constructive-workspace/plugin-constructive';
 import { createStorage } from '@constructive-workspace/plugin-storage';
 import {
@@ -23,6 +24,7 @@ import type { UIDocument } from 'blocks-schema';
 import type { MetaTable } from 'meta-to-blocks';
 import { useCallback, useMemo } from 'react';
 
+import { useStudioFormsPageContext } from './assistant-context.tsx';
 import { readStudioEnv, resolveDedicatedStorageEndpoint } from './config.ts';
 import { TABLES } from './dataset.ts';
 import type { StudioContext } from './extension.tsx';
@@ -353,6 +355,16 @@ function FormsStudioBody({
     // Persistence is handled through `pageAdapter` (`createSitePageFormAdapter`).
   }, []);
 
+  const availableTableNames = useMemo(() => tables.map((table) => table.name), [tables]);
+
+  useStudioFormsPageContext({
+    tableName: initialTable?.name ?? '',
+    availableTables: availableTableNames,
+    formSlug: initialPageSlug,
+    formPageId: initialPageId,
+    adapterMode: formAdapterMode,
+  });
+
   if (!initialTable) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -362,7 +374,10 @@ function FormsStudioBody({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
+    <div
+      className="flex h-full min-h-0 flex-1 flex-col bg-background"
+      {...pageContext.view({ view: 'studio.forms', label: 'Forms' })}
+    >
       <FormBuilderStudio
         key={`${scopeKey}:${initialTable.name}`}
         className="min-h-0 flex-1"
