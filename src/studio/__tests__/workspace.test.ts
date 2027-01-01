@@ -1,0 +1,47 @@
+import chrome from '@constructive-workspace/chrome';
+import { createSheetsWorkspaceStore } from '@constructive-workspace/chrome/sheets';
+import { pane, panesIn } from '@constructive-workspace/core';
+import constructive from '@constructive-workspace/plugin-constructive';
+import sheets from '@constructive-workspace/plugin-sheets';
+import storage from '@constructive-workspace/plugin-storage';
+import { describe, expect, it } from 'vitest';
+
+import studio from '../extension.tsx';
+
+describe('Constructive Studio 4-plugin data core workspace', () => {
+  const createTestStore = () => {
+    const store = createSheetsWorkspaceStore({
+      extensions: [chrome, constructive, sheets, storage, studio],
+      sheet: pane('studio.grid'),
+    });
+    store.run('workspace.layout', { name: 'studio.workspace' });
+    return store;
+  };
+
+  it('boots with Tables toolbar and grid, excluding sites/apis/schema admin panes', () => {
+    const store = createTestStore();
+    const kinds = panesIn(store.getState().content).map((node) => node.kind);
+    expect(kinds).toEqual(['studio.toolbar', 'studio.grid']);
+    expect(kinds).not.toContain('constructive.apis');
+    expect(kinds).not.toContain('studio.schema');
+    expect(store.registry.panes.has('studio.schema')).toBe(false);
+    expect(store.registry.panes.has('studio.sites')).toBe(false);
+  });
+
+  it('toggles per-table Forms and side-by-side Files browser', () => {
+    const store = createTestStore();
+
+    store.run('studio.forms');
+    expect(panesIn(store.getState().content).map((node) => node.kind)).toContain('studio.forms');
+
+    store.run('studio.files');
+    expect(panesIn(store.getState().content).map((node) => node.kind)).toContain('storage.browser');
+
+    store.run('studio.openTable', { table: 'Project' });
+    const panes = panesIn(store.getState().content);
+    expect(panes.map((node) => node.kind)).toContain('studio.grid');
+    expect(panes.find((node) => node.kind === 'studio.grid')?.context).toEqual({
+      table: 'Project',
+    });
+  });
+});
