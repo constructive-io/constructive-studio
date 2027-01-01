@@ -86,6 +86,37 @@ function StudioRelationPickerBlock(blockProps: BlockProps) {
   );
 }
 
+const TABLE_FORM_LINKS_KEY = 'constructive-studio:table-form-links:v1';
+
+interface SavedTableFormLink {
+  id: string;
+  slug: string;
+}
+
+function readSavedTableFormLink(tableName?: string): SavedTableFormLink | null {
+  if (!tableName) return null;
+  try {
+    const raw = globalThis.localStorage?.getItem(TABLE_FORM_LINKS_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, SavedTableFormLink>;
+    const entry = map[tableName];
+    return entry && typeof entry.id === 'string' && typeof entry.slug === 'string' ? entry : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedTableFormLink(tableName: string, link: SavedTableFormLink): void {
+  try {
+    const raw = globalThis.localStorage?.getItem(TABLE_FORM_LINKS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, SavedTableFormLink>) : {};
+    map[tableName] = link;
+    globalThis.localStorage?.setItem(TABLE_FORM_LINKS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
   const drawers = useWorkspaceDrawers();
   const { client, apis } = useConstructive(store);
@@ -135,7 +166,14 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
     );
   }, [pane.context.table]);
 
-  const initialPageSlug = initialTable ? `/forms/${initialTable.name.replace(/_/g, '-')}` : undefined;
+  const savedLink = useMemo(
+    () => readSavedTableFormLink(initialTable?.name),
+    [initialTable?.name],
+  );
+  const initialPageId = savedLink?.id;
+  const initialPageSlug =
+    savedLink?.slug ??
+    (initialTable ? `/forms/${initialTable.name.replace(/_/g, '-')}` : undefined);
 
   const onChooseImage = useCallback(
     ({ accept }: { accept: string }) =>
@@ -216,12 +254,15 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
   );
 
   const handlePageSaved = useCallback(
-    (record: { slug: string }) => {
+    (record: { id: string; slug: string }) => {
+      if (initialTable?.name) {
+        writeSavedTableFormLink(initialTable.name, { id: record.id, slug: record.slug });
+      }
       toast.success({
         message: `Saved form to ${record.slug}${formAdapterMode === 'local' ? ' (local)' : ''}`,
       });
     },
-    [formAdapterMode],
+    [formAdapterMode, initialTable?.name],
   );
 
   const handlePagePublished = useCallback(
@@ -250,6 +291,7 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
         pluginRegistry={pluginRegistry}
         registry={registry}
         pageAdapter={pageAdapter}
+        initialPageId={initialPageId}
         initialPageSlug={initialPageSlug}
         routePrefix="/forms"
         onSave={handleSave}
