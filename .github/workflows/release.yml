@@ -85,7 +85,7 @@ jobs:
 
       - name: Publish a draft release
         if: github.ref_type == 'tag'
-        run: pnpm desktop:publish -- --from-make
+        run: pnpm desktop:publish --from-make
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
