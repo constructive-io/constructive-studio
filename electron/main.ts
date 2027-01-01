@@ -139,7 +139,36 @@ function installMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function createMainWindow(): BrowserWindow {
+let mainWindow: BrowserWindow | null = null;
+let pendingDeepLink: string | null = null;
+
+function resolveDeepLink(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== `${RENDERER_SCHEME}:` || parsed.host !== RENDERER_HOST) {
+      return null;
+    }
+    return new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, RENDERER_URL).href;
+  } catch {
+    return null;
+  }
+}
+
+function handleDeepLink(raw: string): void {
+  const target = resolveDeepLink(raw);
+  if (!target) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    void mainWindow.loadURL(target);
+  } else if (app.isReady()) {
+    createMainWindow(target);
+  } else {
+    pendingDeepLink = target;
+  }
+}
+
+function createMainWindow(initialUrl?: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -153,6 +182,11 @@ function createMainWindow(): BrowserWindow {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
   });
 
   win.once('ready-to-show', () => {
@@ -177,11 +211,24 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
-  void win.loadURL(RENDERER_URL);
+  void win.loadURL(initialUrl ?? RENDERER_URL);
   return win;
 }
 
 app.setName(APP_NAME);
+
+for (const arg of process.argv.slice(1)) {
+  const resolved = resolveDeepLink(arg);
+  if (resolved) {
+    pendingDeepLink = resolved;
+    break;
+  }
+}
+
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  handleDeepLink(url);
+});
 
 void app.whenReady().then(() => {
   if (!app.isPackaged && process.platform === 'darwin' && app.dock) {
@@ -193,11 +240,16 @@ void app.whenReady().then(() => {
 
   protocol.handle(RENDERER_SCHEME, serveRenderer);
   installMenu();
-  createMainWindow();
+
+  const initialUrl = pendingDeepLink ?? undefined;
+  pendingDeepLink = null;
+  createMainWindow(initialUrl);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
+      const target = pendingDeepLink ?? undefined;
+      pendingDeepLink = null;
+      createMainWindow(target);
     }
   });
 });
