@@ -8,9 +8,6 @@ export default defineConfig({
     exclude: [
       '@constructive-workspace/core',
       '@constructive-workspace/chrome',
-      '@constructive-workspace/plugin-constructive',
-      '@constructive-workspace/plugin-sheets',
-      '@constructive-workspace/plugin-storage',
     ],
     include: [
       '@constructive-forms/builder',
@@ -58,6 +55,9 @@ export default defineConfig({
       '@constructive-io/ui/workspace-kit',
       '@constructive-workspace/assistant',
       '@constructive-workspace/page-context',
+      '@constructive-workspace/plugin-constructive',
+      '@constructive-workspace/plugin-sheets',
+      '@constructive-workspace/plugin-storage',
       '@tanstack/react-query',
       'blocks-renderer',
       'blocks-schema',
