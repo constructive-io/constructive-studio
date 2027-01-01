@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
+    mainFields: ['module', 'jsnext:main', 'jsnext', 'main'],
     dedupe: ['graphql', 'react', 'react-dom'],
   },
   test: {
