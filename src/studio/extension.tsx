@@ -12,6 +12,7 @@ import {
   insertBeside,
   pane,
   panesIn,
+  row,
   updateNode,
   updatePane,
   withIds,
@@ -37,20 +38,20 @@ const files = defineCommand({
         const content = updateNode(state.content, open.id, () => null) as ContentRoot | null;
         const restored =
           primary && content
-            ? (updateNode(content, primary.id, (node) => ({ ...node, size: flex(1) })) as ContentRoot)
+            ? (updateNode(content, primary.id, (node) => ({ ...node, size: flex(5) })) as ContentRoot)
             : content;
         return { ...state, content: restored, focus: primary?.id ?? null };
       }
       if (!primary) return state;
       const taken = idsIn(state);
       const added = withIds(
-        { type: 'pane', kind: 'storage.browser', context: {}, size: flex(1), frame: 'none' },
+        { type: 'pane', kind: 'storage.browser', context: {}, size: flex(2), frame: 'none' },
         taken,
       );
       const inserted = insertBeside(state.content, primary.id, added, 'row', taken);
       const content = updateNode(inserted, primary.id, (node) => ({
         ...node,
-        size: flex(1),
+        size: flex(3),
       })) as ContentRoot;
       return { ...state, content, focus: added.id };
     });
@@ -173,7 +174,14 @@ export default defineExtension({
             targetable: false,
             closeable: false,
           }),
-          pane('studio.grid', { id: 'studio-grid' }),
+          row(
+            pane('studio.grid', { id: 'studio-grid', size: flex(5) }),
+            pane('assistant.panel', {
+              id: 'studio-assistant',
+              size: flex(2),
+              context: { collapsed: false },
+            }),
+          ),
         ),
     },
   },

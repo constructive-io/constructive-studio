@@ -2,6 +2,7 @@ import './index.css';
 
 import { PortalRoot } from '@constructive-io/ui/portal';
 import { Toaster } from '@constructive-io/ui/sonner';
+import assistant, { createAssistantService } from '@constructive-workspace/assistant';
 import chrome from '@constructive-workspace/chrome';
 import {
   createSheetsWorkspaceStore,
@@ -14,6 +15,7 @@ import sheets, { catalogEndpoint, connectSheets } from '@constructive-workspace/
 import storage from '@constructive-workspace/plugin-storage';
 import { createRoot } from 'react-dom/client';
 
+import { StudioPageContextRoot } from './studio/assistant-context.tsx';
 import { hasConfiguredBackend, readStudioEnv } from './studio/config.ts';
 import studio from './studio/extension.tsx';
 import { PublishedFormPage } from './studio/published-form-page.tsx';
@@ -35,13 +37,15 @@ if (isPublishedFormRoute) {
 } else {
   const env = readStudioEnv();
   const demoStorage = { databaseId: DEMO_DATABASE_ID, storage: getDemoStorage() };
+  const assistantService = createAssistantService();
 
   const connected = () => Boolean(catalogEndpoint(constructiveOf(store)));
 
   const store = createSheetsWorkspaceStore({
-    extensions: [chrome, constructive, sheets, storage, studio],
+    extensions: [chrome, constructive, sheets, storage, assistant, studio],
     sheet: pane('studio.grid'),
     services: {
+      assistant: assistantService,
       // Only expose demo storage when not connected to a live Constructive backend.
       get storageDemo() {
         return connected() ? undefined : demoStorage;
@@ -78,10 +82,10 @@ if (isPublishedFormRoute) {
   }
 
   createRoot(document.getElementById('root')!).render(
-    <>
+    <StudioPageContextRoot store={store}>
       <SheetsWorkspace store={store} />
       <Toaster />
       <PortalRoot />
-    </>,
+    </StudioPageContextRoot>,
   );
 }

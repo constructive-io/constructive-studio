@@ -9,6 +9,8 @@ overrides:
   '@constructive-io/ui': ^0.31.1
   '@constructive-workspace/plugin-sheets>@constructive-io/sheets': ^0.25.3
   '@constructive-workspace/chrome>@constructive-workspace/core': github:constructive-io/constructive-workspace-starter#f8d5185138f87775564483d16a6063a1cc340332&path:/packages/workspace
+  '@constructive-workspace/assistant>@constructive-workspace/page-context': ^0.1.0
+  '@constructive-workspace/assistant>@constructive-workspace/plugin-constructive': github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/constructive
   '@constructive-workspace/plugin-sheets>@constructive-workspace/plugin-constructive': github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/constructive
   '@constructive-workspace/plugin-storage>@constructive-workspace/plugin-constructive': github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/constructive
 
@@ -40,12 +42,18 @@ importers:
       '@constructive-io/ui':
         specifier: ^0.31.1
         version: 0.31.1(wsljh4zbgdd7jqelrpvoofjg2u)
+      '@constructive-workspace/assistant':
+        specifier: ^0.1.0
+        version: 0.1.0(xvghyaqhd3vy3c2limhwpar6py)
       '@constructive-workspace/chrome':
         specifier: github:constructive-io/constructive-workspace-starter#f8d5185138f87775564483d16a6063a1cc340332&path:/packages/workspace-chrome
         version: https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace-chrome(nueny2y52vh7jeb4ehjzxby63e)
       '@constructive-workspace/core':
         specifier: github:constructive-io/constructive-workspace-starter#f8d5185138f87775564483d16a6063a1cc340332&path:/packages/workspace
         version: https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace(react@19.3.1)
+      '@constructive-workspace/page-context':
+        specifier: ^0.1.0
+        version: 0.1.0(react@19.3.1)
       '@constructive-workspace/plugin-constructive':
         specifier: github:constructive-io/constructive-workspace-plugins#687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b&path:/plugins/constructive
         version: https://codeload.github.com/constructive-io/constructive-workspace-plugins/tar.gz/687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b#path:/plugins/constructive(azpgjscpe2epd3hfhq2ft44rly)
@@ -130,8 +138,26 @@ packages:
       graphql:
         optional: true
 
+  '@agentic-kit/agent@0.23.0':
+    resolution: {integrity: sha512-7dSji7Yoe/qNKRsu9yAtLR2ckbJYPafzH5/VNBzaXXHqSXNH/OwPAeamZKvjcKr1UURGd6RgbCsTiQMtQBWddg==}
+
+  '@agentic-kit/anthropic@1.20.0':
+    resolution: {integrity: sha512-KxtV70ZDaYU3KJpcAgdq7qgMDMKhiQVA4jlybHfRCk5fdfB7BtE1FCLKcwpedg2c+Y6So6m0C7965h4ODtKUQA==}
+
+  '@agentic-kit/chat@1.22.0':
+    resolution: {integrity: sha512-Gas4IoFQIl1KJb0ap4nr7+HozxVKQgY+OHR7tStb/zvbilfMjVqaNRhnD/FsQ2d71/SG2oPGcgBn5MrN57gZrQ==}
+
   '@agentic-kit/metering@0.8.0':
     resolution: {integrity: sha512-zxkUVkoplyuvPTwXil7Jpby8T8Fw20UcYjxox38iPmyo7Isxn3itj/cPaYtRxYTwmb7aZp7ZwA/GuU5HniH4/A==}
+
+  '@agentic-kit/ollama@2.18.0':
+    resolution: {integrity: sha512-mZ+Kwo7VIcnXHNVswTjorgdiLbgehbH6Vk0KDFdgaX0O0aHKdAuh/9ky6cwdBWIWUSI6bbtaDDLb0slZqouF2A==}
+
+  '@agentic-kit/openai@1.20.0':
+    resolution: {integrity: sha512-dHBEG30FIKuPrKW1Ltktwm8NeUDN7PRVpvva2BdCkmDHE2IihpV/SfgzguEHYFBMJPjcSZ5iRJpHyRo/DhcXJQ==}
+
+  '@agentic-kit/protocol@1.20.0':
+    resolution: {integrity: sha512-FbfCKeO3oxHJi/rP5VNvvuYnsLJk8BOzSAdn3OthFsuBGPjZs+cP6wQkEulC1MFjV8wCYZmQcn9fCLetGACkWg==}
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -507,6 +533,14 @@ packages:
   '@constructive-io/upload-names@2.34.0':
     resolution: {integrity: sha512-JO4FsF9q5QEy2sCFy4Y0+ik99MhSL2dQ9XRQ1PodUHfA3cJQIxU6IsbrK9hBcCLe8+EU8lHDRK7TMlLy2HxXiw==}
 
+  '@constructive-workspace/assistant@0.1.0':
+    resolution: {integrity: sha512-podjup6TTfqRDKL/mAOXTBD25blMV3QhfCV85QWPfZ51PKpOpKQdl3tv4an0k/e2UQuEW95ewpjsFDOW/FyvhA==}
+    peerDependencies:
+      '@constructive-workspace/chrome': '*'
+      '@constructive-workspace/core': '*'
+      react: ^19.0.0
+      react-dom: ^19.0.0
+
   '@constructive-workspace/chrome@https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace-chrome':
     resolution: {path: /packages/workspace-chrome, tarball: https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332}
     version: 0.0.0
@@ -521,6 +555,11 @@ packages:
     peerDependenciesMeta:
       react:
         optional: true
+
+  '@constructive-workspace/page-context@0.1.0':
+    resolution: {integrity: sha512-zSN3X/yvE58WC78KgFPsW6t4dGdGkBtzkNynZwyrhhBvxtGTRWgWl4SatocpZb+nW8Zl5nxYlY5AtoYSsxlxFg==}
+    peerDependencies:
+      react: ^19.0.0
 
   '@constructive-workspace/plugin-constructive@https://codeload.github.com/constructive-io/constructive-workspace-plugins/tar.gz/687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b#path:/plugins/constructive':
     resolution: {path: /plugins/constructive, tarball: https://codeload.github.com/constructive-io/constructive-workspace-plugins/tar.gz/687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b}
@@ -3749,7 +3788,32 @@ snapshots:
     optionalDependencies:
       graphql: 16.13.0
 
+  '@agentic-kit/agent@0.23.0':
+    dependencies:
+      '@agentic-kit/chat': 1.22.0
+
+  '@agentic-kit/anthropic@1.20.0':
+    dependencies:
+      '@agentic-kit/protocol': 1.20.0
+
+  '@agentic-kit/chat@1.22.0':
+    dependencies:
+      '@agentic-kit/anthropic': 1.20.0
+      '@agentic-kit/ollama': 2.18.0
+      '@agentic-kit/openai': 1.20.0
+      '@agentic-kit/protocol': 1.20.0
+
   '@agentic-kit/metering@0.8.0': {}
+
+  '@agentic-kit/ollama@2.18.0':
+    dependencies:
+      '@agentic-kit/protocol': 1.20.0
+
+  '@agentic-kit/openai@1.20.0':
+    dependencies:
+      '@agentic-kit/protocol': 1.20.0
+
+  '@agentic-kit/protocol@1.20.0': {}
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:
@@ -4359,6 +4423,44 @@ snapshots:
 
   '@constructive-io/upload-names@2.34.0': {}
 
+  '@constructive-workspace/assistant@0.1.0(xvghyaqhd3vy3c2limhwpar6py)':
+    dependencies:
+      '@agentic-kit/agent': 0.23.0
+      '@agentic-kit/protocol': 1.20.0
+      '@constructive-io/ui': 0.31.1(wsljh4zbgdd7jqelrpvoofjg2u)
+      '@constructive-workspace/chrome': https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace-chrome(nueny2y52vh7jeb4ehjzxby63e)
+      '@constructive-workspace/core': https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace(react@19.3.1)
+      '@constructive-workspace/page-context': 0.1.0(react@19.3.1)
+      '@constructive-workspace/plugin-constructive': https://codeload.github.com/constructive-io/constructive-workspace-plugins/tar.gz/687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b#path:/plugins/constructive(azpgjscpe2epd3hfhq2ft44rly)
+      lucide-react: 0.577.0(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    transitivePeerDependencies:
+      - '@base-ui/react'
+      - '@constructive-forms/country-flags'
+      - '@constructive-io/data'
+      - '@constructive-io/integration-icons'
+      - '@constructive-io/react'
+      - '@constructive-io/tabular-import'
+      - '@internationalized/date'
+      - '@pierre/diffs'
+      - '@remixicon/react'
+      - '@tanstack/react-query'
+      - '@use-gesture/react'
+      - '@xyflow/react'
+      - ace-builds
+      - cmdk
+      - match-sorter
+      - motion
+      - react-ace
+      - react-aria-components
+      - react-hook-form
+      - react-phone-number-input
+      - react-resizable-panels
+      - sonner
+      - tailwindcss
+      - vaul
+
   '@constructive-workspace/chrome@https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace-chrome(nueny2y52vh7jeb4ehjzxby63e)':
     dependencies:
       '@constructive-io/ui': 0.31.1(wsljh4zbgdd7jqelrpvoofjg2u)
@@ -4395,6 +4497,13 @@ snapshots:
 
   '@constructive-workspace/core@https://codeload.github.com/constructive-io/constructive-workspace-starter/tar.gz/f8d5185138f87775564483d16a6063a1cc340332#path:/packages/workspace(react@19.3.1)':
     optionalDependencies:
+      react: 19.3.1
+
+  '@constructive-workspace/page-context@0.1.0(react@19.3.1)':
+    dependencies:
+      '@agentic-kit/agent': 0.23.0
+      '@agentic-kit/protocol': 1.20.0
+      '@constructive-io/data': 0.14.1(react@19.3.1)
       react: 19.3.1
 
   '@constructive-workspace/plugin-constructive@https://codeload.github.com/constructive-io/constructive-workspace-plugins/tar.gz/687a16c7efa0d7df9b6ab5f021fd9ed758dabf5b#path:/plugins/constructive(azpgjscpe2epd3hfhq2ft44rly)':

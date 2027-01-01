@@ -20,6 +20,7 @@ import { toast } from '@constructive-io/ui/toast';
 import { useWorkspaceDrawers } from '@constructive-workspace/chrome/sheets';
 import { panesIn, type PaneProps } from '@constructive-workspace/core';
 import { useWorkspace } from '@constructive-workspace/core/react';
+import { pageContext } from '@constructive-workspace/page-context';
 import { useConstructive, type Constructive } from '@constructive-workspace/plugin-constructive';
 import {
   catalogEndpoint,
@@ -30,6 +31,7 @@ import {
   type SwitcherOption,
 } from '@constructive-workspace/plugin-sheets';
 import {
+  Bot,
   Database,
   FolderOpen,
   Images,
@@ -41,6 +43,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
+import {
+  useStudioTablePageContext,
+  useStudioWorkspacePageContext,
+} from './assistant-context.tsx';
 import {
   getStudioPreferences,
   resolveDedicatedStorageEndpoint,
@@ -118,7 +124,17 @@ function makeDefaultLayout(): SheetsColumnLayout {
   };
 }
 
-function StudioTable({ table }: { table: string }) {
+function StudioTable({
+  table,
+  availableTables,
+  isLive,
+  databaseId,
+}: {
+  table: string;
+  availableTables: readonly string[];
+  isLive: boolean;
+  databaseId: string | null;
+}) {
   const prefs = useSyncExternalStore(
     subscribeStudioPreferences,
     getStudioPreferences,
@@ -150,14 +166,27 @@ function StudioTable({ table }: { table: string }) {
     setColumns(next);
   };
 
+  useStudioTablePageContext({
+    table,
+    availableTables,
+    columns,
+    isLive,
+    databaseId,
+  });
+
   return (
-    <Sheets
-      tableName={table}
-      columns={columns}
-      onColumnsChange={handleColumnsChange}
-      infiniteScroll
-      renderRecordDrawer={recordDrawer}
-    />
+    <div
+      className="flex h-full min-h-0 flex-1 flex-col"
+      {...pageContext.collection({ entity: table, query: { table } })}
+    >
+      <Sheets
+        tableName={table}
+        columns={columns}
+        onColumnsChange={handleColumnsChange}
+        infiniteScroll
+        renderRecordDrawer={recordDrawer}
+      />
+    </div>
   );
 }
 
@@ -295,11 +324,19 @@ function StudioDatabaseSelector({ client }: { client: Constructive }) {
 function StudioResolvedTable({
   preferredTable,
   isLive,
+  databaseId,
 }: {
   preferredTable?: string;
   isLive: boolean;
+  databaseId: string | null;
 }) {
   const meta = useSheetsMeta();
+  const availableTables = useMemo(() => {
+    if (!isLive) return demoTables.map((t) => t.name);
+    return (meta.data?._meta?.tables ?? []).flatMap((table) =>
+      table?.name && !isSystemTable(table) ? [table.name] : [],
+    );
+  }, [isLive, meta.data]);
   const resolvedTable = useMemo(() => {
     if (!isLive) return preferredTable ?? demoTables[0]!.name;
     const liveTables = (meta.data?._meta?.tables ?? []).flatMap((table) =>
@@ -316,7 +353,15 @@ function StudioResolvedTable({
     );
   }
 
-  return <StudioTable key={resolvedTable} table={resolvedTable} />;
+  return (
+    <StudioTable
+      key={resolvedTable}
+      table={resolvedTable}
+      availableTables={availableTables}
+      isLive={isLive}
+      databaseId={databaseId}
+    />
+  );
 }
 
 function StudioLiveTablePicker({
@@ -412,9 +457,16 @@ export function StudioGrid({ pane, store }: PaneProps<StudioContext>) {
     : 'demo';
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div
+      className="flex h-full min-h-0 flex-col"
+      {...pageContext.view({ view: 'studio.grid', label: 'Tables' })}
+    >
       <SheetsProvider key={providerKey} config={config}>
-        <StudioResolvedTable preferredTable={pane.context.table} isLive={Boolean(liveConfig)} />
+        <StudioResolvedTable
+          preferredTable={pane.context.table}
+          isLive={Boolean(liveConfig)}
+          databaseId={liveConfig?.databaseId ?? null}
+        />
       </SheetsProvider>
     </div>
   );
@@ -439,6 +491,25 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
   const filesOpen = useWorkspace((state) =>
     panesIn(state.content).some((node) => node.kind === 'storage.browser'),
   );
+  const assistantOpen = useWorkspace((state) =>
+    panesIn(state.content).some(
+      (node) =>
+        node.kind === 'assistant.panel' &&
+        !(node.context as { collapsed?: boolean } | undefined)?.collapsed,
+    ),
+  );
+
+  useStudioWorkspacePageContext({
+    store,
+    drawers,
+    client,
+    isLive: Boolean(liveConfig),
+    databaseId,
+    storageEndpoint,
+    formsOpen,
+    filesOpen,
+    activeTable: selectedDemoTable(pane.context),
+  });
 
   const badgeLabel = liveConfig ? 'Live' : hasPlatform ? 'Select DB' : 'Demo';
 
@@ -513,6 +584,17 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
       >
         <FolderOpen aria-hidden="true" className="size-3.5" />
         <span className="hidden sm:inline">Files</span>
+      </Button>
+
+      <Button
+        className="gap-1.5"
+        size="sm"
+        variant={assistantOpen ? 'secondary' : 'ghost'}
+        aria-pressed={assistantOpen}
+        onClick={() => store.run('assistant.toggle')}
+      >
+        <Bot aria-hidden="true" className="size-3.5" />
+        <span className="hidden sm:inline">Assistant</span>
       </Button>
 
       <Button
