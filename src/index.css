@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@constructive-io/ui/globals.css';
+@import '@constructive-io/sheets/styles.css';
+@import 'leaflet/dist/leaflet.css';
+
+@source '../node_modules/@constructive-io/ui/dist';
+@source '../node_modules/@constructive-io/blocks-ui/dist';
+@source '../node_modules/@constructive-forms/builder/dist';
+@source '../node_modules/@constructive-forms/markdown/dist';
+@source '../node_modules/@constructive-forms/postgis/dist';
+@source '../node_modules/@constructive-workspace/chrome/src';
+@source '../node_modules/@constructive-workspace/core/src';
+@source '../node_modules/@constructive-workspace/plugin-constructive/src';
+@source '../node_modules/@constructive-workspace/plugin-sheets/src';
+@source '../node_modules/@constructive-workspace/plugin-storage/src';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
