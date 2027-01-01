@@ -6,6 +6,8 @@ import {
 import { postgisFormFieldRegistry } from '@constructive-forms/postgis';
 import { defaultBlockRegistry, RelationPickerBlock } from '@constructive-io/blocks-ui';
 import { createConstructiveMarkdownImageAdapter } from '@constructive-io/blocks-ui/connected';
+import { isSystemTable } from '@constructive-io/data';
+import { SheetsProvider, useSheetsMeta } from '@constructive-io/sheets';
 import { toast } from '@constructive-io/ui/toast';
 import { useWorkspaceDrawers } from '@constructive-workspace/chrome/sheets';
 import type { PaneProps } from '@constructive-workspace/core';
@@ -21,11 +23,12 @@ import type { UIDocument } from 'blocks-schema';
 import type { MetaTable } from 'meta-to-blocks';
 import { useCallback, useMemo } from 'react';
 
-import { isLiveConnected, readStudioEnv, resolveDedicatedStorageEndpoint } from './config.ts';
+import { readStudioEnv, resolveDedicatedStorageEndpoint } from './config.ts';
 import { TABLES } from './dataset.ts';
 import type { StudioContext } from './extension.tsx';
 import { createFilePickerCardSpec } from './file-picker.tsx';
 import { createStudioFormPageAdapter } from './form-adapter.ts';
+import { buildLiveSheetsConfig } from './panes.tsx';
 import {
   createStorageTransportFromPlugin,
   DEMO_META_TABLES,
@@ -86,50 +89,96 @@ function StudioRelationPickerBlock(blockProps: BlockProps) {
   );
 }
 
-const TABLE_FORM_LINKS_KEY = 'constructive-studio:table-form-links:v1';
+export const TABLE_FORM_LINKS_KEY = 'constructive-studio:table-form-links:v2';
 
-interface SavedTableFormLink {
+export interface SavedTableFormLink {
   id: string;
   slug: string;
 }
 
-function readSavedTableFormLink(tableName?: string): SavedTableFormLink | null {
+export function buildTableFormScopeKey(scope: string, tableName: string): string {
+  return `${scope}::${tableName.toLowerCase()}`;
+}
+
+export function readSavedTableFormLink(
+  scope: string,
+  tableName?: string,
+): SavedTableFormLink | null {
   if (!tableName) return null;
   try {
     const raw = globalThis.localStorage?.getItem(TABLE_FORM_LINKS_KEY);
     if (!raw) return null;
     const map = JSON.parse(raw) as Record<string, SavedTableFormLink>;
-    const entry = map[tableName];
+    const entry = map[buildTableFormScopeKey(scope, tableName)];
     return entry && typeof entry.id === 'string' && typeof entry.slug === 'string' ? entry : null;
   } catch {
     return null;
   }
 }
 
-function writeSavedTableFormLink(tableName: string, link: SavedTableFormLink): void {
+export function writeSavedTableFormLink(
+  scope: string,
+  tableName: string,
+  link: SavedTableFormLink,
+): void {
   try {
     const raw = globalThis.localStorage?.getItem(TABLE_FORM_LINKS_KEY);
     const map = raw ? (JSON.parse(raw) as Record<string, SavedTableFormLink>) : {};
-    map[tableName] = link;
+    map[buildTableFormScopeKey(scope, tableName)] = link;
     globalThis.localStorage?.setItem(TABLE_FORM_LINKS_KEY, JSON.stringify(map));
   } catch {
-    // Ignore storage errors.
+    // Ignore storage errors for optional convenience link cache.
   }
 }
 
-export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
+export function extractDocumentTableName(document: UIDocument): string | null {
+  const docRecord = document as unknown as {
+    root?: { props?: Record<string, unknown> };
+    nodes?: Record<string, { type?: string; props?: Record<string, unknown> }>;
+    content?: Array<{ type?: string; props?: Record<string, unknown> }>;
+  };
+  const rootProps = docRecord.root?.props;
+  for (const value of [rootProps?.table, rootProps?.tableName]) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  if (docRecord.nodes && typeof docRecord.nodes === 'object') {
+    for (const node of Object.values(docRecord.nodes)) {
+      const table = node?.props?.table ?? node?.props?.tableName;
+      if (typeof table === 'string' && table.trim()) return table.trim();
+    }
+  }
+  if (Array.isArray(docRecord.content)) {
+    for (const node of docRecord.content) {
+      const table = node?.props?.table ?? node?.props?.tableName;
+      if (typeof table === 'string' && table.trim()) return table.trim();
+    }
+  }
+  return null;
+}
+
+function FormsStudioBody({
+  tables,
+  selectedTableName,
+  scopeKey,
+  pane,
+  store,
+  live,
+  databaseId,
+  storageEndpoint,
+  env,
+}: {
+  tables: readonly MetaTable[];
+  selectedTableName?: string;
+  scopeKey: string;
+  pane: PaneProps<StudioContext>['pane'];
+  store: PaneProps<StudioContext>['store'];
+  live: boolean;
+  databaseId: string | null;
+  storageEndpoint: { url: string; headers: Record<string, string> } | null;
+  env: ReturnType<typeof readStudioEnv>;
+}) {
   const drawers = useWorkspaceDrawers();
-  const { client, apis } = useConstructive(store);
-  const env = useMemo(() => readStudioEnv(), []);
-  const live = isLiveConnected(client);
-  const dataApi = apis.find((api) => api.name === 'api');
-  const databaseId =
-    (typeof dataApi?.metadata?.databaseId === 'string' ? dataApi.metadata.databaseId : null) ??
-    env.databaseId;
-  const storageEndpoint = useMemo(
-    () => (live ? resolveDedicatedStorageEndpoint(client, env) : null),
-    [client, env, live],
-  );
+  const { client } = useConstructive(store);
 
   const { adapter: pageAdapter, mode: formAdapterMode } = useMemo(
     () =>
@@ -160,15 +209,22 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
   }, [client, databaseId, live, storageEndpoint]);
 
   const initialTable: MetaTable | undefined = useMemo(() => {
-    const targetName = pane.context.table ? sqlTableName(pane.context.table) : undefined;
+    const rawTarget = selectedTableName ?? pane.context.table;
+    if (!rawTarget) return tables[0];
+    const normalizedSql = sqlTableName(rawTarget);
     return (
-      DEMO_META_TABLES.find((table) => table.name === targetName) ?? DEMO_META_TABLES[0]
+      tables.find(
+        (table) =>
+          table.name === rawTarget ||
+          table.name.toLowerCase() === rawTarget.toLowerCase() ||
+          table.name === normalizedSql,
+      ) ?? tables[0]
     );
-  }, [pane.context.table]);
+  }, [pane.context.table, selectedTableName, tables]);
 
   const savedLink = useMemo(
-    () => readSavedTableFormLink(initialTable?.name),
-    [initialTable?.name],
+    () => readSavedTableFormLink(scopeKey, initialTable?.name),
+    [initialTable?.name, scopeKey],
   );
   const initialPageId = savedLink?.id;
   const initialPageSlug =
@@ -222,7 +278,7 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
           }),
         );
       }),
-    [databaseId, drawers, imageAdapter, storageEndpoint],
+    [client, databaseId, drawers, imageAdapter, live, storageEndpoint],
   );
 
   const pluginRegistry = useMemo(
@@ -254,15 +310,17 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
   );
 
   const handlePageSaved = useCallback(
-    (record: { id: string; slug: string }) => {
-      if (initialTable?.name) {
-        writeSavedTableFormLink(initialTable.name, { id: record.id, slug: record.slug });
+    (record: { id: string; slug: string; content: { document: UIDocument } }) => {
+      const targetTable =
+        extractDocumentTableName(record.content.document) ?? initialTable?.name;
+      if (targetTable) {
+        writeSavedTableFormLink(scopeKey, targetTable, { id: record.id, slug: record.slug });
       }
       toast.success({
         message: `Saved form to ${record.slug}${formAdapterMode === 'local' ? ' (local)' : ''}`,
       });
     },
-    [formAdapterMode, initialTable?.name],
+    [formAdapterMode, initialTable?.name, scopeKey],
   );
 
   const handlePagePublished = useCallback(
@@ -280,14 +338,22 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
     // Persistence is handled through `pageAdapter` (`createSitePageFormAdapter`).
   }, []);
 
+  if (!initialTable) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+        No tables available to build a form.
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
       <FormBuilderStudio
-        key={initialTable?.name ?? 'default'}
+        key={`${scopeKey}:${initialTable.name}`}
         className="min-h-0 flex-1"
         initialTable={initialTable}
-        tables={DEMO_META_TABLES}
-        schemaName="public"
+        tables={tables}
+        schemaName={initialTable.schemaName ?? 'public'}
         pluginRegistry={pluginRegistry}
         registry={registry}
         pageAdapter={pageAdapter}
@@ -299,5 +365,90 @@ export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
         onPagePublished={handlePagePublished}
       />
     </div>
+  );
+}
+
+function LiveStudioForms(props: {
+  pane: PaneProps<StudioContext>['pane'];
+  store: PaneProps<StudioContext>['store'];
+  scopeKey: string;
+  databaseId: string | null;
+  storageEndpoint: { url: string; headers: Record<string, string> } | null;
+  env: ReturnType<typeof readStudioEnv>;
+}) {
+  const meta = useSheetsMeta();
+  const liveMetaTables: MetaTable[] = useMemo(() => {
+    const raw = meta.data?._meta?.tables ?? [];
+    return raw
+      .filter((table): table is NonNullable<typeof table> => Boolean(table?.name) && !isSystemTable(table!))
+      .map((table) => table as unknown as MetaTable);
+  }, [meta.data]);
+
+  if (meta.isLoading && liveMetaTables.length === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+        Loading live _meta tables for Form Builder…
+      </div>
+    );
+  }
+
+  return (
+    <FormsStudioBody
+      tables={liveMetaTables}
+      selectedTableName={props.pane.context.table}
+      scopeKey={props.scopeKey}
+      pane={props.pane}
+      store={props.store}
+      live
+      databaseId={props.databaseId}
+      storageEndpoint={props.storageEndpoint}
+      env={props.env}
+    />
+  );
+}
+
+export function StudioForms({ pane, store }: PaneProps<StudioContext>) {
+  const { client, apis, sessions } = useConstructive(store);
+  const env = useMemo(() => readStudioEnv(), []);
+  const liveConfig = useMemo(() => buildLiveSheetsConfig(client), [apis, client, sessions]);
+  const dataApi = apis.find((api) => api.name === 'api');
+  const databaseId =
+    (typeof dataApi?.metadata?.databaseId === 'string' ? dataApi.metadata.databaseId : null) ??
+    env.databaseId;
+  const storageEndpoint = useMemo(
+    () => (liveConfig ? resolveDedicatedStorageEndpoint(client, env) : null),
+    [client, env, liveConfig],
+  );
+  const scopeKey = liveConfig
+    ? `live:${dataApi?.url ?? ''}:${databaseId ?? ''}:${env.siteId ?? ''}`
+    : 'demo';
+
+  if (liveConfig) {
+    return (
+      <SheetsProvider key={scopeKey} config={liveConfig}>
+        <LiveStudioForms
+          pane={pane}
+          store={store}
+          scopeKey={scopeKey}
+          databaseId={databaseId}
+          storageEndpoint={storageEndpoint}
+          env={env}
+        />
+      </SheetsProvider>
+    );
+  }
+
+  return (
+    <FormsStudioBody
+      tables={DEMO_META_TABLES}
+      selectedTableName={pane.context.table}
+      scopeKey={scopeKey}
+      pane={pane}
+      store={store}
+      live={false}
+      databaseId={databaseId}
+      storageEndpoint={null}
+      env={env}
+    />
   );
 }

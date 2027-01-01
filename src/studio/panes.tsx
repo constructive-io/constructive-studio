@@ -16,10 +16,19 @@ import { createPostGraphileAdapter } from '@constructive-io/sheets/containers';
 import { Badge } from '@constructive-io/ui/badge';
 import { Button } from '@constructive-io/ui/button';
 import { Kbd } from '@constructive-io/ui/kbd';
+import { toast } from '@constructive-io/ui/toast';
 import { useWorkspaceDrawers } from '@constructive-workspace/chrome/sheets';
 import { panesIn, type PaneProps } from '@constructive-workspace/core';
 import { useWorkspace } from '@constructive-workspace/core/react';
 import { useConstructive, type Constructive } from '@constructive-workspace/plugin-constructive';
+import {
+  catalogEndpoint,
+  listDatabases,
+  listOrganizations,
+  resolveDatabase,
+  setConnectedDatabase,
+  type SwitcherOption,
+} from '@constructive-workspace/plugin-sheets';
 import {
   Database,
   FolderOpen,
@@ -34,7 +43,6 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import {
   getStudioPreferences,
-  isLiveConnected,
   resolveDedicatedStorageEndpoint,
   subscribeStudioPreferences,
 } from './config.ts';
@@ -50,7 +58,7 @@ import { createThemePickerCardSpec, STANDARD_CARD_WIDTH } from './theme-picker-c
 const demoTables = TABLES.map((table) => ({ name: table.name }));
 const selectedDemoTable = (context: StudioContext) => context.table ?? demoTables[0]!.name;
 
-function buildLiveSheetsConfig(client: Constructive): SheetsConfig | null {
+export function buildLiveSheetsConfig(client: Constructive): SheetsConfig | null {
   const { apis } = client.getSnapshot();
   const data = apis.find((api) => api.name === 'api');
   if (!data) return null;
@@ -153,6 +161,137 @@ function StudioTable({ table }: { table: string }) {
   );
 }
 
+function StudioDatabaseSelector({ client }: { client: Constructive }) {
+  const endpoint = catalogEndpoint(client);
+  const [orgs, setOrgs] = useState<SwitcherOption[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>('');
+  const [databases, setDatabases] = useState<SwitcherOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [connectingId, setConnectingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!endpoint) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void listOrganizations(client)
+      .then((list) => {
+        if (!active) return;
+        setOrgs(list);
+        if (list[0]?.id) setSelectedOrgId(list[0].id);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, endpoint]);
+
+  useEffect(() => {
+    if (!endpoint || !selectedOrgId) {
+      setDatabases([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void listDatabases(client, selectedOrgId)
+      .then((list) => {
+        if (!active) return;
+        setDatabases(list);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, endpoint, selectedOrgId]);
+
+  const handleSelectDatabase = async (databaseId: string) => {
+    if (!endpoint) return;
+    setConnectingId(databaseId);
+    setError(null);
+    try {
+      const resolved = await resolveDatabase(client, databaseId);
+      setConnectedDatabase(client, databaseId, resolved);
+      toast.success({ message: 'Database connected.' });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setConnectingId(null);
+    }
+  };
+
+  return (
+    <div className="flex flex-1 items-center justify-center bg-muted/20 p-6">
+      <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-background p-6 shadow-xs">
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-foreground">Select a database</h2>
+          <p className="text-xs text-muted-foreground">
+            You are signed in to Constructive. Choose an organization and database to open its
+            tables, forms, and files.
+          </p>
+        </div>
+
+        {orgs.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {orgs.map((org) => (
+              <Button
+                key={org.id}
+                type="button"
+                size="sm"
+                variant={selectedOrgId === org.id ? 'default' : 'outline'}
+                onClick={() => setSelectedOrgId(org.id)}
+              >
+                {org.label}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {error && <p className="text-xs text-destructive">{error}</p>}
+
+        {loading ? (
+          <p className="text-xs text-muted-foreground">Loading databases…</p>
+        ) : databases.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No databases found for this account or organization.
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {databases.map((db) => (
+              <Button
+                key={db.id}
+                type="button"
+                variant="outline"
+                disabled={connectingId !== null}
+                className="w-full justify-between"
+                onClick={() => void handleSelectDatabase(db.id)}
+              >
+                <span className="truncate">{db.label}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {connectingId === db.id ? 'Connecting…' : db.id.slice(0, 8)}
+                </span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StudioResolvedTable({
   preferredTable,
   isLive,
@@ -208,15 +347,11 @@ function StudioLiveTablePicker({
 
 export function StudioGrid({ pane, store }: PaneProps<StudioContext>) {
   const { client, apis, sessions } = useConstructive(store);
-  const live = isLiveConnected(client);
+  const hasPlatform = Boolean(catalogEndpoint(client));
   const liveConfig = useMemo(
-    () => (live ? buildLiveSheetsConfig(client) : null),
-    [apis, client, live, sessions],
+    () => buildLiveSheetsConfig(client),
+    [apis, client, sessions],
   );
-  const config = liveConfig ?? getDemoSheetsConfig();
-  const providerKey = liveConfig
-    ? JSON.stringify([liveConfig.endpoint, liveConfig.databaseId, sessions[0]?.userId ?? null])
-    : 'demo';
 
   // Temporarily lift `inert` from WorkspaceDrawerProvider's grid wrapper and disable
   // hit-testing on the CardStack backdrop while a storage object is dragged out of
@@ -263,6 +398,19 @@ export function StudioGrid({ pane, store }: PaneProps<StudioContext>) {
     };
   }, []);
 
+  if (hasPlatform && !liveConfig) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <StudioDatabaseSelector client={client} />
+      </div>
+    );
+  }
+
+  const config = liveConfig ?? getDemoSheetsConfig();
+  const providerKey = liveConfig
+    ? JSON.stringify([liveConfig.endpoint, liveConfig.databaseId, sessions[0]?.userId ?? null])
+    : 'demo';
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SheetsProvider key={providerKey} config={config}>
@@ -275,15 +423,15 @@ export function StudioGrid({ pane, store }: PaneProps<StudioContext>) {
 export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
   const drawers = useWorkspaceDrawers();
   const { client, apis, sessions } = useConstructive(store);
-  const live = isLiveConnected(client);
+  const hasPlatform = Boolean(catalogEndpoint(client));
   const liveConfig = useMemo(
-    () => (live ? buildLiveSheetsConfig(client) : null),
-    [apis, client, live, sessions],
+    () => buildLiveSheetsConfig(client),
+    [apis, client, sessions],
   );
   const dataApi = apis.find((api) => api.name === 'api');
   const databaseId =
     typeof dataApi?.metadata?.databaseId === 'string' ? dataApi.metadata.databaseId : null;
-  const storageEndpoint = live ? resolveDedicatedStorageEndpoint(client) : null;
+  const storageEndpoint = liveConfig ? resolveDedicatedStorageEndpoint(client) : null;
 
   const formsOpen = useWorkspace((state) =>
     panesIn(state.content).some((node) => node.kind === 'studio.forms'),
@@ -292,6 +440,8 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
     panesIn(state.content).some((node) => node.kind === 'storage.browser'),
   );
 
+  const badgeLabel = liveConfig ? 'Live' : hasPlatform ? 'Select DB' : 'Demo';
+
   return (
     <div className="flex h-full items-center gap-2 border-b border-border bg-background px-3">
       <div className="flex items-center gap-2">
@@ -299,7 +449,7 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
           Constructive Studio
         </span>
         <Badge variant="secondary" className="hidden text-[11px] font-normal sm:inline-flex">
-          {live ? 'Live' : 'Demo'}
+          {badgeLabel}
         </Badge>
       </div>
 
@@ -310,7 +460,7 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
             onSelect={(table) => store.run('studio.openTable', { table })}
           />
         </SheetsProvider>
-      ) : (
+      ) : hasPlatform ? null : (
         <SheetsTablePicker
           tables={demoTables}
           selected={selectedDemoTable(pane.context)}
@@ -372,7 +522,7 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
         onClick={() =>
           drawers.push(
             createFilePickerCardSpec({
-              client: live ? client : null,
+              client: liveConfig ? client : null,
               storageEndpoint,
               databaseId,
             }),
@@ -410,7 +560,9 @@ export function StudioToolbar({ pane, store }: PaneProps<StudioContext>) {
         onClick={() => drawers.push(createConnectCardSpec(store))}
       >
         <Database aria-hidden="true" className="size-3.5" />
-        <span className="hidden sm:inline">{live ? 'Connected' : 'Connect'}</span>
+        <span className="hidden sm:inline">
+          {liveConfig ? 'Connected' : hasPlatform ? 'Account' : 'Connect'}
+        </span>
       </Button>
     </div>
   );
