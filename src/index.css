@@ -12,9 +12,9 @@
 @source '../node_modules/@constructive-workspace/assistant/dist';
 @source '../node_modules/@constructive-workspace/chrome/src';
 @source '../node_modules/@constructive-workspace/core/src';
-@source '../node_modules/@constructive-workspace/plugin-constructive/src';
-@source '../node_modules/@constructive-workspace/plugin-sheets/src';
-@source '../node_modules/@constructive-workspace/plugin-storage/src';
+@source '../node_modules/@constructive-workspace/plugin-constructive/dist';
+@source '../node_modules/@constructive-workspace/plugin-sheets/dist';
+@source '../node_modules/@constructive-workspace/plugin-storage/dist';
 
 html,
 body,
