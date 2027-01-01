@@ -151,13 +151,20 @@ describe('Constructive Studio assistant & page-context wiring', () => {
       ]),
     );
 
+    // Reject nonexistent demo tables cleanly without switching views
+    const missingTableResult = await pageCtx.invokeAction('forms_open_builder', {
+      table: 'contacts',
+    });
+    expect((missingTableResult.content[0] as { text: string }).text).toContain('does not exist');
+    expect(panesIn(store.getState().content).map((n) => n.kind)).not.toContain('studio.forms');
+
     // Execute table switch action
     await act(async () => {
-      await pageCtx.invokeAction('studio_select_table', { table: 'Contact' });
+      await pageCtx.invokeAction('studio_select_table', { table: 'Task' });
     });
     expect(
       panesIn(store.getState().content).find((n) => n.kind === 'studio.grid')?.context,
-    ).toEqual({ table: 'Contact' });
+    ).toEqual({ table: 'Task' });
 
     // Execute Form Builder open action
     await act(async () => {
@@ -183,7 +190,9 @@ describe('Constructive Studio assistant & page-context wiring', () => {
       table: 'Project',
       limit: 5,
     });
-    expect((listResult.content[0] as { text: string }).text).toContain('Project');
+    const listText = (listResult.content[0] as { text: string }).text;
+    expect(listText).toContain('Project');
+    expect(listText).toContain(`id=${backend.rows.Project![0]!.id}`);
 
     const initialCount = backend.rows.Project!.length;
     const createResult = await pageCtx.invokeAction('studio_create_record', {
@@ -202,6 +211,38 @@ describe('Constructive Studio assistant & page-context wiring', () => {
     expect(backend.rows.Project!.find((r) => r.id === createdId)?.name).toBe(
       'Assistant Renamed Project',
     );
+
+    // Require explicit table on bulk update and delete
+    const missingBulkTable = await pageCtx.invokeAction('studio_bulk_update_records', {
+      ids: [createdId],
+      patch: { name: 'Ignored' },
+    });
+    expect((missingBulkTable.content[0] as { text: string }).text).toContain('explicit `table`');
+
+    // Respect AbortSignal cancellation before batch writes
+    const abortController = new AbortController();
+    abortController.abort();
+    const abortedBatch = await pageCtx.invokeAction(
+      'studio_bulk_update_records',
+      { table: 'Project', ids: [createdId], patch: { name: 'Should Not Apply' } },
+      { signal: abortController.signal },
+    );
+    expect((abortedBatch.content[0] as { text: string }).text).toContain('Stopped bulk update');
+    expect(backend.rows.Project!.find((r) => r.id === createdId)?.name).toBe(
+      'Assistant Renamed Project',
+    );
+
+    // Report committed IDs and refresh grid on partial batch failure
+    const invalidateSpy = vi.spyOn(studioQueryClient, 'invalidateQueries');
+    const partialBatch = await pageCtx.invokeAction('studio_bulk_update_records', {
+      table: 'Project',
+      ids: [createdId, '00000000-0000-4000-8000-000000000999'],
+      patch: { name: 'Partially Committed' },
+    });
+    expect((partialBatch.content[0] as { text: string }).text).toContain('Committed 1 record');
+    expect((partialBatch.content[0] as { text: string }).text).toContain(createdId);
+    expect(invalidateSpy).toHaveBeenCalled();
+    invalidateSpy.mockRestore();
 
     // Verify destructive and bulk actions require explicit confirmation
     const deleteAction = pageCtx.actions.find((a) => a.name === 'studio_delete_records')!;

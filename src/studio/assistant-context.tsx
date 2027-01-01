@@ -577,7 +577,7 @@ export function useStudioTablePageContext({
           },
           required: ['table', 'ids', 'patch'],
         },
-        async execute(params) {
+        async execute(params, execCtx) {
           const targetTable = asString(params.table);
           if (!targetTable) {
             return 'Provide an explicit `table` name for bulk updates so confirmation targets the intended table.';
@@ -588,13 +588,53 @@ export function useStudioTablePageContext({
             return 'Provide a non-empty `ids` array and a non-empty `patch` object.';
           }
           const ctx = await resolveContext(targetTable);
-          for (const id of ids) {
-            await sheetsCtx.config.adapter.updateRow(ctx, id, patch, sheetsCtx.execute);
+          const updatedIds: string[] = [];
+          let stopped = false;
+          let failedId: string | null = null;
+          let failureMessage: string | null = null;
+          try {
+            for (const id of ids) {
+              if (execCtx?.signal?.aborted) {
+                stopped = true;
+                break;
+              }
+              try {
+                await sheetsCtx.config.adapter.updateRow(ctx, id, patch, sheetsCtx.execute);
+                updatedIds.push(id);
+              } catch (err) {
+                failedId = id;
+                failureMessage = err instanceof Error ? err.message : String(err);
+                break;
+              }
+            }
+          } finally {
+            if (updatedIds.length > 0) {
+              await studioQueryClient.invalidateQueries();
+            }
           }
-          await studioQueryClient.invalidateQueries();
+          if (failedId) {
+            const remainingIds = ids.slice(updatedIds.length + 1);
+            return {
+              text: `Bulk update failed on "${failedId}" in "${ctx.tableName}" (${failureMessage}). Committed ${updatedIds.length} record(s): ${updatedIds.join(', ') || 'none'}.`,
+              details: {
+                table: ctx.tableName,
+                updatedIds,
+                failedId,
+                remainingIds,
+                error: failureMessage,
+              },
+            };
+          }
+          if (stopped) {
+            const remainingIds = ids.slice(updatedIds.length);
+            return {
+              text: `Stopped bulk update in "${ctx.tableName}" after ${updatedIds.length} record(s): ${updatedIds.join(', ') || 'none'}. Skipped ${remainingIds.length} record(s).`,
+              details: { table: ctx.tableName, updatedIds, remainingIds, stopped: true },
+            };
+          }
           return {
-            text: `Bulk updated ${ids.length} record(s) in "${ctx.tableName}".`,
-            details: { table: ctx.tableName, updatedIds: ids },
+            text: `Bulk updated ${updatedIds.length} record(s) in "${ctx.tableName}".`,
+            details: { table: ctx.tableName, updatedIds },
           };
         },
       },
@@ -619,7 +659,7 @@ export function useStudioTablePageContext({
           },
           required: ['table', 'ids'],
         },
-        async execute(params) {
+        async execute(params, execCtx) {
           const targetTable = asString(params.table);
           if (!targetTable) {
             return 'Provide an explicit `table` name for deletes so confirmation targets the intended table.';
@@ -631,13 +671,53 @@ export function useStudioTablePageContext({
             return 'Provide at least one record ID in `ids` to delete.';
           }
           const ctx = await resolveContext(targetTable);
-          for (const id of targets) {
-            await sheetsCtx.config.adapter.deleteRow(ctx, id, sheetsCtx.execute);
+          const deletedIds: string[] = [];
+          let stopped = false;
+          let failedId: string | null = null;
+          let failureMessage: string | null = null;
+          try {
+            for (const id of targets) {
+              if (execCtx?.signal?.aborted) {
+                stopped = true;
+                break;
+              }
+              try {
+                await sheetsCtx.config.adapter.deleteRow(ctx, id, sheetsCtx.execute);
+                deletedIds.push(id);
+              } catch (err) {
+                failedId = id;
+                failureMessage = err instanceof Error ? err.message : String(err);
+                break;
+              }
+            }
+          } finally {
+            if (deletedIds.length > 0) {
+              await studioQueryClient.invalidateQueries();
+            }
           }
-          await studioQueryClient.invalidateQueries();
+          if (failedId) {
+            const remainingIds = targets.slice(deletedIds.length + 1);
+            return {
+              text: `Delete failed on "${failedId}" in "${ctx.tableName}" (${failureMessage}). Deleted ${deletedIds.length} record(s): ${deletedIds.join(', ') || 'none'}.`,
+              details: {
+                table: ctx.tableName,
+                deletedIds,
+                failedId,
+                remainingIds,
+                error: failureMessage,
+              },
+            };
+          }
+          if (stopped) {
+            const remainingIds = targets.slice(deletedIds.length);
+            return {
+              text: `Stopped delete in "${ctx.tableName}" after ${deletedIds.length} record(s): ${deletedIds.join(', ') || 'none'}. Skipped ${remainingIds.length} record(s).`,
+              details: { table: ctx.tableName, deletedIds, remainingIds, stopped: true },
+            };
+          }
           return {
-            text: `Deleted ${targets.length} record(s) from "${ctx.tableName}".`,
-            details: { table: ctx.tableName, deletedIds: targets },
+            text: `Deleted ${deletedIds.length} record(s) from "${ctx.tableName}".`,
+            details: { table: ctx.tableName, deletedIds },
           };
         },
       },
