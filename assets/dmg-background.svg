@@ -1,0 +1,80 @@
+<svg width="660" height="400" viewBox="0 0 660 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1f4f7"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0" x2="1">
+      <stop offset="0" stop-color="#01A1FF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#01A1FF" stop-opacity="0.55"/>
+    </linearGradient>
+    <marker id="head" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M1 1 L10 6 L1 11" fill="none" stroke="#01A1FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <g id="block" stroke="#01A1FF" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M0 22 L19.1 11 L0 0 L-19.1 11 Z" fill="#fff"/>
+      <path d="M0 44 L-19.1 33 L-19.1 11 L0 22 Z" fill="#fff"/>
+      <path d="M0 44 L19.1 33 L19.1 11 L0 22 Z" fill="#d6eeff"/>
+    </g>
+  </defs>
+  <rect width="660" height="400" fill="url(#base)"/>
+  <g opacity="0.4">
+    <use href="#block" x="-10" y="376"/>
+    <use href="#block" x="34" y="376"/>
+    <use href="#block" x="78" y="376"/>
+    <use href="#block" x="122" y="376"/>
+    <use href="#block" x="166" y="376"/>
+    <use href="#block" x="166" y="354"/>
+    <use href="#block" x="210" y="376"/>
+    <use href="#block" x="210" y="354"/>
+    <use href="#block" x="254" y="376"/>
+    <use href="#block" x="254" y="354"/>
+    <use href="#block" x="298" y="376"/>
+    <use href="#block" x="298" y="354"/>
+    <use href="#block" x="342" y="376"/>
+    <use href="#block" x="342" y="354"/>
+    <use href="#block" x="342" y="332"/>
+    <use href="#block" x="386" y="376"/>
+    <use href="#block" x="386" y="354"/>
+    <use href="#block" x="386" y="332"/>
+    <use href="#block" x="430" y="376"/>
+    <use href="#block" x="430" y="354"/>
+    <use href="#block" x="430" y="332"/>
+    <use href="#block" x="474" y="376"/>
+    <use href="#block" x="474" y="354"/>
+    <use href="#block" x="474" y="332"/>
+    <use href="#block" x="518" y="376"/>
+    <use href="#block" x="518" y="354"/>
+    <use href="#block" x="518" y="332"/>
+    <use href="#block" x="518" y="310"/>
+    <use href="#block" x="562" y="376"/>
+    <use href="#block" x="562" y="354"/>
+    <use href="#block" x="562" y="332"/>
+    <use href="#block" x="562" y="310"/>
+    <use href="#block" x="606" y="376"/>
+    <use href="#block" x="606" y="354"/>
+    <use href="#block" x="606" y="332"/>
+    <use href="#block" x="606" y="310"/>
+    <use href="#block" x="650" y="376"/>
+    <use href="#block" x="650" y="354"/>
+    <use href="#block" x="650" y="332"/>
+    <use href="#block" x="650" y="310"/>
+  </g>
+  <text x="330" y="72" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#1f242b" fill-opacity="0.7">Drag to Applications to install</text>
+  <g fill="none" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 6">
+    <path d="M40 214 C 70 206, 95 200, 118 196" stroke="url(#tail)"/>
+    <path d="M248 170 C 285 148, 330 140, 352 162 C 376 186, 366 226, 336 226 C 306 226, 296 190, 318 158 C 346 116, 420 106, 452 132" stroke="#01A1FF" stroke-opacity="0.7" marker-end="url(#head)"/>
+  </g>
+  <g stroke="#01A1FF" stroke-width="1.6" stroke-linejoin="round">
+    <g>
+      <path d="M336 226 L344.7 221 L336 216 L327.3 221 Z" fill="#fff"/>
+      <path d="M336 236 L327.3 231 L327.3 221 L336 226 Z" fill="#fff"/>
+      <path d="M336 236 L344.7 231 L344.7 221 L336 226 Z" fill="#01A1FF"/>
+    </g>
+    <g>
+      <path d="M360.5 125.8 L370.9 119.8 L360.5 113.8 L350.1 119.8 Z" fill="#fff"/>
+      <path d="M360.5 137.8 L350.1 131.8 L350.1 119.8 L360.5 125.8 Z" fill="#fff"/>
+      <path d="M360.5 137.8 L370.9 131.8 L370.9 119.8 L360.5 125.8 Z" fill="#01A1FF"/>
+    </g>
+  </g>
+</svg>
