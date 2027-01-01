@@ -16,7 +16,6 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { TABLES } from './dataset.ts';
 import {
-  listFormSubmissions,
   loadPublishedStudioFormPage,
   saveFormSubmission,
   type StoredFormSubmission,
@@ -79,15 +78,13 @@ export function PublishedFormPage({ pathname }: { pathname: string }) {
   const [mode, setMode] = useState<'live' | 'local'>('local');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [submissions, setSubmissions] = useState<StoredFormSubmission[]>(() =>
-    listFormSubmissions(normalizedSlug),
-  );
+  const [lastSubmission, setLastSubmission] = useState<StoredFormSubmission | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setLoadError(null);
-    setSubmissions(listFormSubmissions(normalizedSlug));
+    setLastSubmission(null);
     void loadPublishedStudioFormPage(normalizedSlug)
       .then((result) => {
         if (!active) return;
@@ -184,7 +181,7 @@ export function PublishedFormPage({ pathname }: { pathname: string }) {
                 onSubmit={(values) => {
                   try {
                     const entry = saveFormSubmission(normalizedSlug, values);
-                    setSubmissions((prev) => [entry, ...prev]);
+                    setLastSubmission(entry);
                     toast.success({
                       message:
                         mode === 'local'
@@ -203,19 +200,19 @@ export function PublishedFormPage({ pathname }: { pathname: string }) {
               />
             </div>
 
-            {submissions.length > 0 && (
+            {lastSubmission && (
               <div className="rounded-xl border border-border bg-background p-4 shadow-xs">
                 <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
                   <span className="flex items-center gap-2">
                     <CheckCircle2 aria-hidden="true" className="size-4" />
-                    Saved submissions ({submissions.length})
+                    Submission recorded
                   </span>
                   <span className="font-normal text-muted-foreground">
-                    Stored in browser localStorage
+                    Saved in browser localStorage
                   </span>
                 </div>
                 <pre className="overflow-x-auto rounded-lg bg-muted/50 p-3 font-mono text-xs text-foreground">
-                  {JSON.stringify(submissions[0]!.values, null, 2)}
+                  {JSON.stringify(lastSubmission.values, null, 2)}
                 </pre>
               </div>
             )}
