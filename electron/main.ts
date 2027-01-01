@@ -165,11 +165,15 @@ function isPublishedFormUrl(raw: string): boolean {
 function handleDeepLink(raw: string): void {
   const target = resolveDeepLink(raw);
   if (!target) return;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (isPublishedFormUrl(target)) {
+  if (isPublishedFormUrl(target)) {
+    if (app.isReady()) {
       createWindow(target, false);
-      return;
+    } else {
+      pendingDeepLink = target;
     }
+    return;
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     void mainWindow.loadURL(target);
@@ -257,10 +261,10 @@ void app.whenReady().then(() => {
 
   const initialUrl = pendingDeepLink ?? undefined;
   pendingDeepLink = null;
-  createWindow(initialUrl, true);
+  createWindow(initialUrl, !initialUrl || !isPublishedFormUrl(initialUrl));
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!mainWindow || mainWindow.isDestroyed()) {
       const target = pendingDeepLink ?? undefined;
       pendingDeepLink = null;
       createWindow(target, true);
