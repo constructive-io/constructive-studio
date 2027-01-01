@@ -2,6 +2,7 @@ import {
   createSitePageFormAdapter,
   type ConstructivePageRow,
   type ConstructiveSitePagesClient,
+  type FormPageContent,
   type FormPageStoreAdapter,
   type OrmExecutable,
 } from '@constructive-forms/builder';
@@ -17,22 +18,93 @@ function ok<T>(data: T): OrmExecutable<T> {
   };
 }
 
+function fail<T>(error: unknown): OrmExecutable<T> {
+  const err = error instanceof Error ? error : new Error(String(error));
+  return {
+    execute: async () => ({ ok: false as const, error: err }),
+  };
+}
+
+interface PublishedPageSnapshot {
+  commitId: string;
+  content: unknown;
+  publishedAt: string;
+}
+
 interface PersistedSitePagesState {
   pages: ConstructivePageRow[];
   activeCommitId: string | null;
+  publishedSnapshots: Record<string, PublishedPageSnapshot>;
   seq: number;
 }
 
 const SITE_PAGES_STORAGE_PREFIX = 'constructive-studio:form-pages:v1:';
+const FORM_SUBMISSIONS_STORAGE_PREFIX = 'constructive-studio:form-submissions:v1:';
+const LIVE_FORM_ROUTES_KEY = 'constructive-studio:live-form-routes:v1';
+
+export interface LiveFormRouteTarget {
+  apiUrl: string;
+  databaseId: string;
+  siteId: string;
+  siteOrigin?: string | null;
+}
+
+export function rememberLiveFormRoute(slug: string, target: LiveFormRouteTarget): void {
+  try {
+    const raw = globalThis.localStorage?.getItem(LIVE_FORM_ROUTES_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, LiveFormRouteTarget>) : {};
+    map[slug] = target;
+    globalThis.localStorage?.setItem(LIVE_FORM_ROUTES_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors for optional route target cache.
+  }
+}
+
+export function readLiveFormRoute(slug: string): LiveFormRouteTarget | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(LIVE_FORM_ROUTES_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, LiveFormRouteTarget>;
+    const entry = map[slug];
+    return entry && entry.apiUrl && entry.databaseId && entry.siteId ? entry : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface StoredFormSubmission {
+  id: string;
+  submittedAt: string;
+  values: Record<string, unknown>;
+}
 
 function readPersistedSitePages(storageKey: string): PersistedSitePagesState | null {
   try {
     const raw = globalThis.localStorage?.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedSitePagesState>;
+    const pages = Array.isArray(parsed.pages) ? parsed.pages : [];
+    const activeCommitId =
+      typeof parsed.activeCommitId === 'string' ? parsed.activeCommitId : null;
+    const publishedSnapshots: Record<string, PublishedPageSnapshot> =
+      parsed.publishedSnapshots && typeof parsed.publishedSnapshots === 'object'
+        ? { ...(parsed.publishedSnapshots as Record<string, PublishedPageSnapshot>) }
+        : {};
+    if (activeCommitId && Object.keys(publishedSnapshots).length === 0) {
+      for (const row of pages) {
+        if (row.commitId === activeCommitId && row.slug) {
+          publishedSnapshots[row.slug] = {
+            commitId: activeCommitId,
+            content: row.content,
+            publishedAt: row.updatedAt ?? new Date().toISOString(),
+          };
+        }
+      }
+    }
     return {
-      pages: Array.isArray(parsed.pages) ? parsed.pages : [],
-      activeCommitId: typeof parsed.activeCommitId === 'string' ? parsed.activeCommitId : null,
+      pages,
+      activeCommitId,
+      publishedSnapshots,
       seq: typeof parsed.seq === 'number' ? parsed.seq : 0,
     };
   } catch {
@@ -41,18 +113,43 @@ function readPersistedSitePages(storageKey: string): PersistedSitePagesState | n
 }
 
 function writePersistedSitePages(storageKey: string, state: PersistedSitePagesState): void {
+  if (!globalThis.localStorage) return;
+  globalThis.localStorage.setItem(storageKey, JSON.stringify(state));
+}
+
+export function listFormSubmissions(slug: string): StoredFormSubmission[] {
   try {
-    globalThis.localStorage?.setItem(storageKey, JSON.stringify(state));
+    const raw = globalThis.localStorage?.getItem(`${FORM_SUBMISSIONS_STORAGE_PREFIX}${slug}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoredFormSubmission[]) : [];
   } catch {
-    // Ignore storage quota or private-mode errors.
+    return [];
   }
+}
+
+export function saveFormSubmission(
+  slug: string,
+  values: Record<string, unknown>,
+): StoredFormSubmission {
+  const entry: StoredFormSubmission = {
+    id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    submittedAt: new Date().toISOString(),
+    values,
+  };
+  const existing = listFormSubmissions(slug);
+  const next = [entry, ...existing].slice(0, 50);
+  if (globalThis.localStorage) {
+    globalThis.localStorage.setItem(`${FORM_SUBMISSIONS_STORAGE_PREFIX}${slug}`, JSON.stringify(next));
+  }
+  return entry;
 }
 
 /**
  * Local `ConstructiveSitePagesClient` backing `createSitePageFormAdapter`
  * when running in zero-config demo/local mode or when a connected database has
- * no site configured yet. Persists to `localStorage` so published `/forms/<slug>`
- * URLs open cleanly in new tabs.
+ * no site configured yet. Keeps published snapshots separate from draft edits
+ * and surfaces persistence errors instead of swallowing them.
  */
 export function createMemorySitePagesClient(
   siteId: string,
@@ -65,6 +162,9 @@ export function createMemorySitePagesClient(
     (initial?.pages ?? []).map((row) => [row.id, row]),
   );
   let activeCommitId: string | null = initial?.activeCommitId ?? null;
+  let publishedSnapshots: Record<string, PublishedPageSnapshot> = {
+    ...(initial?.publishedSnapshots ?? {}),
+  };
   let seq = initial?.seq ?? pages.size;
 
   const sync = () => {
@@ -72,6 +172,7 @@ export function createMemorySitePagesClient(
     writePersistedSitePages(storageKey, {
       pages: Array.from(pages.values()),
       activeCommitId,
+      publishedSnapshots,
       seq,
     });
   };
@@ -85,6 +186,7 @@ export function createMemorySitePagesClient(
       pages.set(row.id, row);
     }
     activeCommitId = latest.activeCommitId;
+    publishedSnapshots = { ...latest.publishedSnapshots };
     seq = Math.max(seq, latest.seq);
   };
 
@@ -106,6 +208,7 @@ export function createMemorySitePagesClient(
       },
       create(args) {
         refresh();
+        const prevSeq = seq;
         seq += 1;
         const row: ConstructivePageRow = {
           id: `form-page-${seq}`,
@@ -116,7 +219,13 @@ export function createMemorySitePagesClient(
           updatedAt: new Date().toISOString(),
         };
         pages.set(row.id, row);
-        sync();
+        try {
+          sync();
+        } catch (error) {
+          pages.delete(row.id);
+          seq = prevSeq;
+          return fail(error);
+        }
         return ok({ createPage: { page: row } });
       },
       update(args) {
@@ -125,6 +234,7 @@ export function createMemorySitePagesClient(
         if (!existing) {
           return ok({ updatePage: { page: null } });
         }
+        const prevSeq = seq;
         seq += 1;
         const updated: ConstructivePageRow = {
           ...existing,
@@ -134,7 +244,13 @@ export function createMemorySitePagesClient(
           updatedAt: new Date().toISOString(),
         };
         pages.set(updated.id, updated);
-        sync();
+        try {
+          sync();
+        } catch (error) {
+          pages.set(existing.id, existing);
+          seq = prevSeq;
+          return fail(error);
+        }
         return ok({ updatePage: { page: updated } });
       },
     },
@@ -147,19 +263,36 @@ export function createMemorySitePagesClient(
       update(args) {
         refresh();
         if (args.where.id !== siteId) return ok({ updateSite: { site: null } });
+        const prevCommitId = activeCommitId;
+        const prevSnapshots = { ...publishedSnapshots };
         activeCommitId = args.data.activeCommitId ?? null;
-        sync();
+        if (activeCommitId) {
+          for (const row of pages.values()) {
+            if (row.siteId === siteId && row.commitId === activeCommitId && row.slug) {
+              publishedSnapshots[row.slug] = {
+                commitId: activeCommitId,
+                content: structuredClone(row.content),
+                publishedAt: new Date().toISOString(),
+              };
+            }
+          }
+        }
+        try {
+          sync();
+        } catch (error) {
+          activeCommitId = prevCommitId;
+          publishedSnapshots = prevSnapshots;
+          return fail(error);
+        }
         return ok({ updateSite: { site: { id: siteId, activeCommitId } } });
       },
     },
     query: {
       pagePublished(args) {
         refresh();
-        if (!activeCommitId) return ok({ pagePublished: null });
-        const match = Array.from(pages.values()).find(
-          (row) => row.siteId === args.targetSiteId && row.slug === args.pageSlug,
-        );
-        return ok({ pagePublished: match?.content ?? null });
+        if (args.targetSiteId !== siteId || !args.pageSlug) return ok({ pagePublished: null });
+        const snapshot = publishedSnapshots[args.pageSlug];
+        return ok({ pagePublished: snapshot ? snapshot.content : null });
       },
     },
   };
@@ -187,7 +320,7 @@ export function getDemoFormPageAdapter(origin?: string): FormPageStoreAdapter {
  * Create a `FormPageStoreAdapter` wired through `createSitePageFormAdapter`
  * for `/forms/<slug>` publishing. Uses the generated `@constructive-io/sdk`
  * client when connected to a Constructive API with a configured `siteId`, and
- * falls back cleanly to an in-memory `ConstructiveSitePagesClient` otherwise.
+ * falls back cleanly to a local `ConstructiveSitePagesClient` otherwise.
  */
 export function createStudioFormPageAdapter(options: {
   client?: Constructive;
@@ -230,4 +363,45 @@ export function createStudioFormPageAdapter(options: {
     mode: 'local',
     adapter: getDemoFormPageAdapter(siteOrigin),
   };
+}
+
+/**
+ * Load only the published snapshot of a `/forms/<slug>` page. Uses the live
+ * Constructive site when `VITE_CONSTRUCTIVE_API_URL`, `VITE_CONSTRUCTIVE_DATABASE_ID`,
+ * and `VITE_CONSTRUCTIVE_SITE_ID` are configured; otherwise reads the local
+ * published snapshot store.
+ */
+export async function loadPublishedStudioFormPage(
+  slug: string,
+  env: StudioEnvConfig = readStudioEnv(),
+): Promise<{ content: FormPageContent | null; mode: 'live' | 'local' }> {
+  const envTarget: LiveFormRouteTarget | null =
+    env.apiUrl && env.databaseId && env.siteId
+      ? {
+          apiUrl: env.apiUrl,
+          databaseId: env.databaseId,
+          siteId: env.siteId,
+          siteOrigin: env.siteOrigin,
+        }
+      : null;
+  const target = envTarget ?? readLiveFormRoute(slug);
+
+  if (target) {
+    const sdkClient = apiSdk.createClient({
+      endpoint: target.apiUrl,
+    });
+    const adapter = createSitePageFormAdapter({
+      client: sdkClient as unknown as ConstructiveSitePagesClient,
+      databaseId: target.databaseId,
+      siteId: target.siteId,
+      siteOrigin: target.siteOrigin ?? undefined,
+      routePrefix: '/forms',
+    });
+    const content = (await adapter.loadPublishedFormPage?.(slug)) ?? null;
+    return { content, mode: 'live' };
+  }
+
+  const adapter = getDemoFormPageAdapter();
+  const content = (await adapter.loadPublishedFormPage?.(slug)) ?? null;
+  return { content, mode: 'local' };
 }

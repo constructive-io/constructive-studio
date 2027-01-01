@@ -1,4 +1,4 @@
-import type { FormPageRecord } from '@constructive-forms/builder';
+import type { FormPageContent } from '@constructive-forms/builder';
 import { createMarkdownFormRegistry } from '@constructive-forms/markdown';
 import { postgisFormFieldRegistry } from '@constructive-forms/postgis';
 import { defaultBlockRegistry, RelationPickerBlock } from '@constructive-io/blocks-ui';
@@ -15,7 +15,11 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { TABLES } from './dataset.ts';
-import { getDemoFormPageAdapter } from './form-adapter.ts';
+import {
+  loadPublishedStudioFormPage,
+  saveFormSubmission,
+  type StoredFormSubmission,
+} from './form-adapter.ts';
 import { getDemoMarkdownImageAdapter, sqlTableName } from './runtime.ts';
 
 function resolveTargetTable(props: BlockProps['props']): string | undefined {
@@ -69,21 +73,27 @@ function PublishedRelationPickerBlock(blockProps: BlockProps) {
 }
 
 export function PublishedFormPage({ pathname }: { pathname: string }) {
-  const [record, setRecord] = useState<FormPageRecord | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [submitted, setSubmitted] = useState<Record<string, unknown> | null>(null);
-
   const normalizedSlug = pathname.replace(/\/+$/, '');
+  const [content, setContent] = useState<FormPageContent | null>(null);
+  const [mode, setMode] = useState<'live' | 'local'>('local');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastSubmission, setLastSubmission] = useState<StoredFormSubmission | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const adapter = getDemoFormPageAdapter();
-    void adapter
-      .loadFormPage({ slug: normalizedSlug })
-      .then((found) => {
+    setLoadError(null);
+    setLastSubmission(null);
+    void loadPublishedStudioFormPage(normalizedSlug)
+      .then((result) => {
         if (!active) return;
-        setRecord(found);
+        setContent(result.content);
+        setMode(result.mode);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : String(error));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -142,11 +152,20 @@ export function PublishedFormPage({ pathname }: { pathname: string }) {
           <div className="rounded-xl border border-border bg-background p-8 text-sm text-muted-foreground">
             Loading published form…
           </div>
-        ) : !record ? (
+        ) : loadError ? (
           <div className="space-y-3 rounded-xl border border-border bg-background p-8">
-            <h1 className="text-base font-semibold">Form not found</h1>
+            <h1 className="text-base font-semibold">Unable to load form</h1>
+            <p className="text-sm text-muted-foreground">{loadError}</p>
+            <Button type="button" size="sm" onClick={() => window.location.assign('/')}>
+              Return to Studio
+            </Button>
+          </div>
+        ) : !content ? (
+          <div className="space-y-3 rounded-xl border border-border bg-background p-8">
+            <h1 className="text-base font-semibold">Form not published</h1>
             <p className="text-sm text-muted-foreground">
-              No saved form was found at <code>{normalizedSlug}</code> in this browser.
+              No published form exists at <code>{normalizedSlug}</code>
+              {mode === 'local' ? ' in this browser.' : '.'}
             </p>
             <Button type="button" size="sm" onClick={() => window.location.assign('/')}>
               Return to Studio
@@ -156,24 +175,44 @@ export function PublishedFormPage({ pathname }: { pathname: string }) {
           <div className="space-y-4">
             <div className="rounded-xl border border-border bg-background p-6 shadow-xs sm:p-8">
               <DocumentRenderer
-                document={record.content.document}
+                document={content.document}
                 fieldRegistry={pluginRegistry}
                 registry={registry}
                 onSubmit={(values) => {
-                  setSubmitted(values);
-                  toast.success({ message: 'Form submitted.' });
+                  try {
+                    const entry = saveFormSubmission(normalizedSlug, values);
+                    setLastSubmission(entry);
+                    toast.success({
+                      message:
+                        mode === 'local'
+                          ? 'Submission saved locally in this browser.'
+                          : 'Submission saved.',
+                    });
+                  } catch (error) {
+                    toast.error({
+                      message:
+                        error instanceof Error
+                          ? `Failed to save submission: ${error.message}`
+                          : 'Failed to save submission.',
+                    });
+                  }
                 }}
               />
             </div>
 
-            {submitted && (
+            {lastSubmission && (
               <div className="rounded-xl border border-border bg-background p-4 shadow-xs">
-                <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-foreground">
-                  <CheckCircle2 aria-hidden="true" className="size-4" />
-                  Submission recorded
+                <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 aria-hidden="true" className="size-4" />
+                    Submission recorded
+                  </span>
+                  <span className="font-normal text-muted-foreground">
+                    Saved in browser localStorage
+                  </span>
                 </div>
                 <pre className="overflow-x-auto rounded-lg bg-muted/50 p-3 font-mono text-xs text-foreground">
-                  {JSON.stringify(submitted, null, 2)}
+                  {JSON.stringify(lastSubmission.values, null, 2)}
                 </pre>
               </div>
             )}
