@@ -139,7 +139,6 @@ function installMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-let mainWindow: BrowserWindow | null = null;
 let pendingDeepLink: string | null = null;
 
 function resolveDeepLink(raw: string): string | null {
@@ -162,29 +161,34 @@ function isPublishedFormUrl(raw: string): boolean {
   }
 }
 
+function findWorkspaceWindow(): BrowserWindow | undefined {
+  return BrowserWindow.getAllWindows().find(
+    (win) => !win.isDestroyed() && !isPublishedFormUrl(win.webContents.getURL()),
+  );
+}
+
 function handleDeepLink(raw: string): void {
   const target = resolveDeepLink(raw);
   if (!target) return;
-  if (isPublishedFormUrl(target)) {
-    if (app.isReady()) {
-      createWindow(target, false);
-    } else {
-      pendingDeepLink = target;
-    }
+  if (!app.isReady()) {
+    pendingDeepLink = target;
     return;
   }
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    void mainWindow.loadURL(target);
-  } else if (app.isReady()) {
-    createWindow(target, true);
+  if (isPublishedFormUrl(target)) {
+    createWindow(target);
+    return;
+  }
+  const existing = findWorkspaceWindow();
+  if (existing) {
+    if (existing.isMinimized()) existing.restore();
+    existing.show();
+    void existing.loadURL(target);
   } else {
-    pendingDeepLink = target;
+    createWindow(target);
   }
 }
 
-function createWindow(initialUrl?: string, trackAsMain = true): BrowserWindow {
+function createWindow(initialUrl?: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -199,13 +203,6 @@ function createWindow(initialUrl?: string, trackAsMain = true): BrowserWindow {
       sandbox: true,
     },
   });
-
-  if (trackAsMain) {
-    mainWindow = win;
-    win.on('closed', () => {
-      if (mainWindow === win) mainWindow = null;
-    });
-  }
 
   win.once('ready-to-show', () => {
     win.show();
@@ -261,13 +258,13 @@ void app.whenReady().then(() => {
 
   const initialUrl = pendingDeepLink ?? undefined;
   pendingDeepLink = null;
-  createWindow(initialUrl, !initialUrl || !isPublishedFormUrl(initialUrl));
+  createWindow(initialUrl);
 
   app.on('activate', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) {
+    if (!findWorkspaceWindow()) {
       const target = pendingDeepLink ?? undefined;
       pendingDeepLink = null;
-      createWindow(target, true);
+      createWindow(target);
     }
   });
 });
