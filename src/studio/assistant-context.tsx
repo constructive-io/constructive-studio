@@ -23,6 +23,27 @@ import { createSettingsCardSpec } from './settings-card.tsx';
 import { DEMO_DATABASE_ID, getDemoStorage } from './storage.ts';
 import { createThemePickerCardSpec } from './theme-picker-card.tsx';
 
+function formatListedRows(rows: readonly Record<string, unknown>[]): string {
+  if (rows.length === 0) return 'No records found.';
+  return rows
+    .map((row, index) => {
+      const entries = Object.entries(row)
+        .filter(([, value]) => value !== undefined)
+        .slice(0, 8)
+        .map(([key, value]) => {
+          const serialized =
+            typeof value === 'string'
+              ? value.length > 80
+                ? `${value.slice(0, 77)}...`
+                : value
+              : JSON.stringify(value);
+          return `${key}=${serialized}`;
+        });
+      return `${index + 1}. ${entries.join(', ')}`;
+    })
+    .join('\n');
+}
+
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
@@ -435,10 +456,12 @@ export function useStudioTablePageContext({
             { limit },
             sheetsCtx.execute,
           );
+          const header = `Loaded ${result.rows.length} record(s) from "${ctx.tableName}"${
+            typeof result.totalCount === 'number' ? ` (total: ${result.totalCount})` : ''
+          }.`;
+          const rowsText = formatListedRows(result.rows as Record<string, unknown>[]);
           return {
-            text: `Loaded ${result.rows.length} record(s) from "${ctx.tableName}"${
-              typeof result.totalCount === 'number' ? ` (total: ${result.totalCount})` : ''
-            }.`,
+            text: `${header}\n${rowsText}`,
             details: {
               table: ctx.tableName,
               totalCount: result.totalCount,
