@@ -1,12 +1,19 @@
 # Releasing Constructive Studio
 
-The workflow `.github/workflows/release.yml` builds the native macOS app for Apple silicon on a `macos-15` runner. Each build produces a drag-to-Applications `.dmg` and a `.zip`.
+Constructive Studio uses the shared Electron release workflows in [`constructive-io/.github`](https://github.com/constructive-io/.github/blob/main/docs/electron-releases.md) under the `studio` app slug (`bundle_id`: `io.constructive.studio`).
 
-Tagged releases (`v*`) are signed with Developer ID Application, notarized with Apple, stapled, verified with `codesign`/`spctl`/`stapler`, and uploaded to a draft GitHub Release. Manual `workflow_dispatch` runs produce ad-hoc signed test builds uploaded as workflow artifacts.
+- `.github/workflows/release.yml` calls `constructive-io/.github/.github/workflows/macos-electron-release.yml@main` on a `macos-15` runner to sign, notarize, verify `CFBundleIdentifier`, stage canonical artifacts, and create a draft GitHub Release titled `Constructive Studio v<version>`.
+- `.github/workflows/publish-release-s3.yml` calls `constructive-io/.github/.github/workflows/publish-electron-release-s3.yml@main` when a GitHub Release is published (or via `workflow_dispatch`) to upload immutable versioned assets to `releases.constructive.zone` and refresh `studio/<channel>/darwin-arm64/latest/` pointers and CloudFront (`E2SR9R68HFPE5E`).
 
-## Signing secrets
+Canonical release artifacts uploaded to GitHub Releases and S3:
 
-Ensure these Actions secrets are available to `constructive-io/constructive-studio` (either as repository secrets or organization secrets granted to this repo) before pushing a release tag:
+- `Constructive-Studio-<version>-darwin-arm64.dmg`
+- `Constructive-Studio-<version>-darwin-arm64.zip`
+- `SHA256SUMS.txt`
+
+## Signing secrets and AWS OIDC
+
+Ensure these Actions secrets are available to `constructive-io/constructive-studio` (as repository secrets or organization secrets granted to this repo) before pushing a release tag:
 
 | Secret | Value |
 | --- | --- |
@@ -19,20 +26,23 @@ Ensure these Actions secrets are available to `constructive-io/constructive-stud
 
 To encode either file on macOS, run `base64 -i path/to/file | tr -d '\n' | pbcopy` and paste into the corresponding secret.
 
+Before publishing to S3/CloudFront, the IAM OIDC role `arn:aws:iam::998089564943:role/constructive-desktop-release-uploader` must allow `repo:constructive-io/constructive-studio:*` in its trust policy and grant S3 `PutObject` / `GetObject` / `ListBucket` on `releases.constructive.zone` for `studio/*` plus CloudFront `CreateInvalidation` on `E2SR9R68HFPE5E`.
+
 ## Make a test build
 
 A test build does not publish a GitHub Release:
 
 1. Open **Actions → Release** in GitHub.
-2. Click **Run workflow** and select the branch.
-3. Download the `constructive-studio-<sha>` artifact containing the `.dmg` and `.zip`.
+2. Click **Run workflow**, choose the branch and channel (`stable` or `beta`).
+3. Download the `studio-<sha>` artifact containing the `.dmg` and `.zip`.
 
 ## Publish a signed release
 
-1. Update `version` in `package.json` and merge to `main`.
+1. Update `version` in `package.json` and merge to `main` (non-prerelease versions publish to `stable`; `-prerelease` versions publish to `beta`).
 2. On `main`, run `pnpm release` (creates and pushes `v<version>`).
-3. Wait for the **Release** workflow to sign, notarize, verify, and upload the draft release.
+3. Wait for the **Release** workflow to sign, notarize, verify, and upload the draft release (`Constructive Studio v<version>`).
 4. Open **Releases** in GitHub, review the draft notes, and click **Publish release**.
+5. Publishing triggers **Publish release to S3** automatically (or run it manually via **Actions → Publish release to S3** with a published tag).
 
 ## Build locally on macOS
 

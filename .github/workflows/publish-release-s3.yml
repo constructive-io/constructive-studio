@@ -1,0 +1,34 @@
+name: Publish release to S3
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (e.g. v0.1.0 or v0.1.0-beta.1)
+        required: true
+        type: string
+      channel:
+        description: Release channel (stable or beta; auto-detected from tag if omitted)
+        required: false
+        default: ''
+        type: string
+      force_update_latest:
+        description: Force updating latest/ pointers even if a newer release exists
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    uses: constructive-io/.github/.github/workflows/publish-electron-release-s3.yml@main
+    with:
+      app_slug: studio
+      channel: ${{ inputs.channel || ((github.event.release.prerelease || contains(inputs.tag || github.event.release.tag_name, '-')) && 'beta' || 'stable') }}
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      force_update_latest: ${{ inputs.force_update_latest || false }}
