@@ -26,9 +26,10 @@ permissions:
 
 jobs:
   publish:
-    uses: constructive-io/.github/.github/workflows/publish-electron-release-s3.yml@main
+    uses: constructive-io/.github/.github/workflows/publish-electron-release-s3.yml@3fb9cfa647fc6d056416215846a3ae4ac8487f4b # main
     with:
       app_slug: studio
       channel: ${{ inputs.channel || ((github.event.release.prerelease || contains(inputs.tag || github.event.release.tag_name, '-')) && 'beta' || 'stable') }}
       tag: ${{ inputs.tag || github.event.release.tag_name }}
       force_update_latest: ${{ inputs.force_update_latest || false }}
+      tooling_ref: 3fb9cfa647fc6d056416215846a3ae4ac8487f4b

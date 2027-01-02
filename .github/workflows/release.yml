@@ -22,11 +22,12 @@ concurrency:
 
 jobs:
   release:
-    uses: constructive-io/.github/.github/workflows/macos-electron-release.yml@main
+    uses: constructive-io/.github/.github/workflows/macos-electron-release.yml@3fb9cfa647fc6d056416215846a3ae4ac8487f4b # main
     with:
       app_slug: studio
       make_cmd: pnpm desktop:make
       channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || (contains(github.ref_name, '-') && 'beta' || 'stable') }}
+      tooling_ref: 3fb9cfa647fc6d056416215846a3ae4ac8487f4b
     secrets:
       MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
