@@ -15,18 +15,46 @@ on:
           - beta
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
 
 jobs:
+  channel:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      channel: ${{ steps.resolve.outputs.channel }}
+    steps:
+      - id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            ch="${INPUT_CHANNEL:-stable}"
+          else
+            tag_no_build="${REF_NAME%%+*}"
+            if [[ "$tag_no_build" == *-* ]]; then
+              ch="beta"
+            else
+              ch="stable"
+            fi
+          fi
+          printf 'channel=%s\n' "$ch" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: channel
+    permissions:
+      contents: write
     uses: constructive-io/.github/.github/workflows/macos-electron-release.yml@3fb9cfa647fc6d056416215846a3ae4ac8487f4b # main
     with:
       app_slug: studio
       make_cmd: pnpm desktop:make
-      channel: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || (contains(github.ref_name, '-') && 'beta' || 'stable') }}
+      channel: ${{ needs.channel.outputs.channel }}
       tooling_ref: 3fb9cfa647fc6d056416215846a3ae4ac8487f4b
     secrets:
       MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}

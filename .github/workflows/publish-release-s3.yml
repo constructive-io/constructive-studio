@@ -22,14 +22,44 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
+  channel:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      channel: ${{ steps.resolve.outputs.channel }}
+    steps:
+      - id: resolve
+        shell: bash
+        env:
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          if [[ -n "$INPUT_CHANNEL" ]]; then
+            ch="$INPUT_CHANNEL"
+          elif [[ "$IS_PRERELEASE" == "true" ]]; then
+            ch="beta"
+          else
+            tag_no_build="${TAG%%+*}"
+            if [[ "$tag_no_build" == *-* ]]; then
+              ch="beta"
+            else
+              ch="stable"
+            fi
+          fi
+          printf 'channel=%s\n' "$ch" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: channel
+    permissions:
+      contents: read
+      id-token: write
     uses: constructive-io/.github/.github/workflows/publish-electron-release-s3.yml@3fb9cfa647fc6d056416215846a3ae4ac8487f4b # main
     with:
       app_slug: studio
-      channel: ${{ inputs.channel || ((github.event.release.prerelease || contains(inputs.tag || github.event.release.tag_name, '-')) && 'beta' || 'stable') }}
+      channel: ${{ needs.channel.outputs.channel }}
       tag: ${{ inputs.tag || github.event.release.tag_name }}
       force_update_latest: ${{ inputs.force_update_latest || false }}
       tooling_ref: 3fb9cfa647fc6d056416215846a3ae4ac8487f4b
